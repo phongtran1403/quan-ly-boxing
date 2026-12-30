@@ -1,0 +1,18 @@
+node_modules/
+dist/
+dev-dist/
+coverage/
+test-results/
+playwright-report/
+.firebase/
+*.log
+.env*
+.DS_Store
+
+# Dữ liệu khách hàng thật: không bao giờ đưa lên GitHub
+*.xlsx
+*.xls
+*.csv
+sao-luu-*.json
+
+.claude/
