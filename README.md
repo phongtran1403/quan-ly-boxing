@@ -240,7 +240,7 @@ npm run dev
 | `npm run preview`   | Chạy thử bản build tại `http://localhost:4173`      |
 | `npm run check`     | Kiểu, ESLint, định dạng và kiểm thử nghiệp vụ       |
 | `npm run test:e2e`  | Kiểm thử trên Chrome                                |
-| `npm run test:sync` | Kiểm thử đồng bộ với Firebase giả lập (cần Java 21) |
+| `npm run test:sync` | Kiểm thử đồng bộ với Firebase giả lập (cần Java 25) |
 | `npm run format`    | Tự định dạng mã                                     |
 
 Biến môi trường khi build, đều tuỳ chọn: `BASE_PATH` là đường dẫn con (GitHub Pages dùng `/quan-ly-boxing/`), `VITE_FIREBASE_CONFIG` là mã kết nối gắn sẵn.

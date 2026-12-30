@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-/** Kiểm thử đồng bộ với Firebase giả lập. Chạy bằng `npm run test:sync` (cần Java 21). */
+/** Kiểm thử đồng bộ với Firebase giả lập. Chạy bằng `npm run test:sync` (cần Java 25). */
 export default defineConfig({
   test: {
     environment: 'node',
