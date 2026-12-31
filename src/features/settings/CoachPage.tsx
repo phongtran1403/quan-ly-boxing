@@ -13,7 +13,7 @@ import { Page, Section } from '../../ui/Page';
 import { useAppData } from '../AppData';
 import { useSyncState } from '../syncState';
 import { useAction } from '../useAction';
-import { defaultGrants, PermissionFields } from './PermissionFields';
+import { defaultGrants, PermissionFields, type Grants } from './PermissionFields';
 
 export function NewCoachPage() {
   const { coaches } = useAppData();
@@ -156,7 +156,7 @@ function NewAccountForm({ coach }: { coach: Draft<Coach> }) {
 function AccountForm({ account }: { account: Account }) {
   const { toast } = useFeedback();
   const { run, isBusy } = useAction();
-  const [grants, setGrants] = useState<Pick<Account, 'admin' | 'rate' | 'permissions'>>(account);
+  const [grants, setGrants] = useState<Grants>(account);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

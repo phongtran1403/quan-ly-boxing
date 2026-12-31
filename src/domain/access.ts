@@ -9,7 +9,7 @@ export const PERMISSIONS = {
   members: { label: 'Thêm, sửa học viên', hint: 'Hồ sơ, số điện thoại, lịch tập.' },
   packages: {
     label: 'Ghi đóng tiền, gia hạn',
-    hint: 'Hoa hồng tính cho chính HLV này, theo tỉ lệ ở trên.',
+    hint: 'Hoa hồng tính cho chính HLV này.',
   },
 } as const satisfies Record<string, { label: string; hint: string }>;
 
