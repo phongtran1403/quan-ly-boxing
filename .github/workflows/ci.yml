@@ -22,20 +22,37 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run check
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'ket-qua-${{ github.job }}-${{ strategy.job-index }}', path: ket-qua }
 
   e2e:
-    name: Chạy thử trên Chrome
+    name: Test case trên ${{ matrix.phone }}
+    strategy: &phones
+      fail-fast: false
+      matrix:
+        phone: [Android, iPhone]
     runs-on: ubuntu-latest
+    env:
+      PHONE: ${{ matrix.phone }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - if: matrix.phone == 'iPhone'
+        run: npx playwright install --with-deps webkit
       - run: npm run test:e2e
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'ket-qua-${{ github.job }}-${{ strategy.job-index }}', path: ket-qua }
 
   sync:
-    name: Tài khoản và đồng bộ với Firebase giả lập
+    name: Hai máy với Firebase giả lập, trên ${{ matrix.phone }}
+    strategy: *phones
     runs-on: ubuntu-latest
+    env:
+      PHONE: ${{ matrix.phone }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -43,7 +60,12 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 25 }
       - run: npm ci
+      - if: matrix.phone == 'iPhone'
+        run: npx playwright install --with-deps webkit
       - run: npm run test:sync
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'ket-qua-${{ github.job }}-${{ strategy.job-index }}', path: ket-qua }
 
   deploy:
     name: Xuất bản lên GitHub Pages

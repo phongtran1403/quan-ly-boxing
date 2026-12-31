@@ -5,7 +5,7 @@ import { decode, Firestore } from '../../apps-script/firestore';
 import { toCellValue } from '../../apps-script/sheet';
 import { FIRST_COACH_ID } from '../../src/domain/defaults';
 import { encode, encodeFields } from '../firestoreRest';
-import { attended, member, pack, revenue, settings } from './builders';
+import { attended, member, pack, payroll, revenue, settings } from '../builders';
 
 interface FakeRecord {
   id: string;
@@ -179,78 +179,106 @@ describe('ghi vào Google Sheets', () => {
     expect(toCellValue('2026-12-30', { ...text, format: 'date' })).toBe(46386);
     expect(toCellValue(null, text)).toBe('');
   });
-
-  it('ghi đủ các bảng vào đúng file, chỉ vào tab riêng của ứng dụng', () => {
-    const script = runScript(
-      {
-        shared: SHARED,
-        [FIRST_COACH_ID]: { revenues: [revenue()] },
-      },
-      'ghiVaoSheets',
-    );
-    script.run();
-
-    const customers = script.files.get('file-khach')?.sheets;
-    expect([...(customers?.keys() ?? [])]).toEqual([
-      'App - Danh sách học viên',
-      'App - Doanh thu từng tháng',
-      'App - Tổng kết hoa hồng',
-      'App - Chi và khoản trừ',
-      'App - Điểm danh',
-    ]);
-    const members = customers?.get('App - Danh sách học viên');
-    expect(members?.rows.map((row) => row[1])).toEqual(['Tên khách hàng', 'Anh Mẫu', "'=Em Lạ"]);
-    expect(members?.formats[2]).toBe('@');
-    // Một buổi trong ứng dụng; lượt điểm danh từ năm 2024 nằm ngoài khoảng đọc.
-    expect(members?.rows[1]?.slice(10, 12)).toEqual([1, 11]);
-    expect(customers?.get('App - Điểm danh')?.rows).toHaveLength(2);
-    expect(customers?.get('App - Tổng kết hoa hồng')?.rows[1]?.slice(0, 4)).toEqual([
-      'Tháng 12/2026',
-      'HLV chính',
-      1_200_000,
-      360_000,
-    ]);
-    expect([...(script.files.get('file-bai')?.sheets.keys() ?? [])]).toEqual([
-      'App - Giáo án',
-      'App - Thư viện bài tập',
-    ]);
-    expect(script.reports).toMatchObject([{ fields: { ok: { booleanValue: true } } }]);
-  });
-
-  it('ghi đè lên tab đã có: bỏ dòng cũ, cột đủ rộng, ghi chú không che số liệu', () => {
-    const script = runScript({ shared: SHARED }, 'ghiVaoSheets');
-    script.run();
-    const sheet = script.files.get('file-khach')?.sheets.get('App - Danh sách học viên');
-    if (!sheet) throw new Error('thiếu tab');
-    Object.assign(sheet, { widths: [], notes: { '1:1': 'ghi chú của bản cũ' } });
-    sheet.rows.push(['dòng thừa']);
-    script.run();
-
-    const [titles = [], ...rows] = sheet.rows as string[][];
-    expect(rows).toHaveLength(2);
-    titles.forEach((title, index) =>
-      expect(sheet.widths[index], title).toBeGreaterThan(title.length * 7),
-    );
-    expect(Object.keys(sheet.notes)).toEqual([`1:${titles.length}`]);
-  });
-
-  it('chưa chọn file thì báo lỗi về ứng dụng và không ghi gì', () => {
-    const script = runScript({ shared: {} }, 'ghiVaoSheets');
-    expect(script.run).toThrow('Chưa chọn file');
-    expect(script.files.size).toBe(0);
-    expect(script.reports).toMatchObject([{ fields: { ok: { booleanValue: false } } }]);
-  });
-
-  it('cài lại không tạo thêm lịch, luôn chạy lúc 02:00 giờ Việt Nam', () => {
-    const script = runScript({ shared: SHARED }, 'caiDat');
-    script.run();
-    script.run();
-    expect(script.triggers).toHaveLength(1);
-    expect(script.schedule.slice(0, 4)).toEqual([
-      ['everyDays', 1],
-      ['atHour', 2],
-      ['nearMinute', 0],
-      ['inTimezone', 'Asia/Ho_Chi_Minh'],
-    ]);
-  });
 });
+
+describe(
+  'GS-05 Ghi sang hai file Google Sheets có sẵn',
+  { meta: { given: 'File khách hàng đang có tab của người dùng; sổ có học viên và doanh thu' } },
+  () => {
+    it('Ghi lần đầu → mỗi bảng một tab tên "App - …", tab có sẵn giữ nguyên', () => {
+      const script = runScript(
+        { shared: SHARED, [FIRST_COACH_ID]: { revenues: [revenue()] } },
+        'ghiVaoSheets',
+      );
+      const file = fakeSpreadsheet();
+      file.spreadsheet.insertSheet('Trang tính1');
+      file.sheets.get('Trang tính1')?.rows.push(['Ghi chú riêng']);
+      script.files.set('file-khach', file);
+      script.run();
+
+      expect([...file.sheets.keys()]).toEqual([
+        'Trang tính1',
+        'App - Danh sách học viên',
+        'App - Doanh thu từng tháng',
+        'App - Tổng kết hoa hồng',
+        'App - Chi và khoản trừ',
+        'App - Điểm danh',
+      ]);
+      expect(file.sheets.get('Trang tính1')?.rows).toEqual([['Ghi chú riêng']]);
+      const members = file.sheets.get('App - Danh sách học viên');
+      expect(members?.rows.map((row) => row[1])).toEqual(['Tên khách hàng', 'Anh Mẫu', "'=Em Lạ"]);
+      expect(members?.formats[2]).toBe('@');
+      // Một buổi trong ứng dụng; lượt điểm danh từ năm 2024 nằm ngoài khoảng đọc.
+      expect(members?.rows[1]?.slice(10, 12)).toEqual([1, 11]);
+      expect(file.sheets.get('App - Điểm danh')?.rows).toHaveLength(2);
+      expect([...(script.files.get('file-bai')?.sheets.keys() ?? [])]).toEqual([
+        'App - Giáo án',
+        'App - Thư viện bài tập',
+      ]);
+      expect(script.reports).toMatchObject([{ fields: { ok: { booleanValue: true } } }]);
+    });
+
+    it('Ghi lần sau → dòng cũ được thay hết, cột đủ rộng để đọc', () => {
+      const script = runScript({ shared: SHARED }, 'ghiVaoSheets');
+      script.run();
+      const sheet = script.files.get('file-khach')?.sheets.get('App - Danh sách học viên');
+      if (!sheet) throw new Error('thiếu tab');
+      Object.assign(sheet, { widths: [], notes: { '1:1': 'ghi chú của bản cũ' } });
+      sheet.rows.push(['dòng thừa']);
+      script.run();
+
+      const [titles = [], ...rows] = sheet.rows as string[][];
+      expect(rows).toHaveLength(2);
+      titles.forEach((title, index) =>
+        expect(sheet.widths[index], title).toBeGreaterThan(title.length * 7),
+      );
+      // Ghi chú nằm ở cột cuối để không che số liệu.
+      expect(Object.keys(sheet.notes)).toEqual([`1:${titles.length}`]);
+    });
+
+    it('Chưa chọn file → không ghi gì, lỗi gửi về ứng dụng', () => {
+      const script = runScript({ shared: {} }, 'ghiVaoSheets');
+      expect(script.run).toThrow('Chưa chọn file');
+      expect(script.files.size).toBe(0);
+      expect(script.reports).toMatchObject([{ fields: { ok: { booleanValue: false } } }]);
+    });
+
+    it('Bật lịch hai lần → vẫn chỉ một lịch, 02:00 giờ Việt Nam mỗi ngày', () => {
+      const script = runScript({ shared: SHARED }, 'caiDat');
+      script.run();
+      script.run();
+      expect(script.triggers).toHaveLength(1);
+      expect(script.schedule.slice(0, 4)).toEqual([
+        ['everyDays', 1],
+        ['atHour', 2],
+        ['nearMinute', 0],
+        ['inTimezone', 'Asia/Ho_Chi_Minh'],
+      ]);
+    });
+  },
+);
+
+describe(
+  'NT-06 Kết quả nhận tiền lên Google Sheets',
+  { meta: { given: 'Tháng 11 HLV đã tích nhận tiền ngày 05/12, tháng 12 chưa tích' } },
+  () => {
+    it('Ghi sang Google Sheets → tháng 11 có chữ "Đã nhận tiền hoa hồng" và ngày nhận, tháng 12 "Chưa nhận"', () => {
+      const script = runScript(
+        {
+          shared: SHARED,
+          [FIRST_COACH_ID]: {
+            revenues: [revenue(), revenue({ id: 'r2', month: '2026-11' })],
+            payrolls: [payroll({ month: '2026-11', paid: true, paidOn: '2026-12-05' })],
+          },
+        },
+        'ghiVaoSheets',
+      );
+      script.run();
+      const months = script.files.get('file-khach')?.sheets.get('App - Tổng kết hoa hồng');
+      expect(months?.rows.slice(1).map((row) => [...row.slice(0, 4), ...row.slice(7)])).toEqual([
+        ['Tháng 12/2026', 'HLV chính', 1_200_000, 360_000, 'Chưa nhận', ''],
+        ['Tháng 11/2026', 'HLV chính', 1_200_000, 360_000, 'Đã nhận tiền hoa hồng', 46361],
+      ]);
+    });
+  },
+);

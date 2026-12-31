@@ -210,7 +210,7 @@ export class SyncEngine {
   private receive(branch: Branch, records: RemoteRecord[], cursor: number, live: boolean): void {
     // Xếp hàng để hai đợt không chạy chồng nhau.
     this.applying = this.applying
-      .then(() => this.applyRemote(branch, records, cursor))
+      .then(() => this.applyRemote(branch, records, cursor, live))
       .then(() => {
         const channel = this.channels.get(branch);
         if (!live || !channel) return;
@@ -232,6 +232,7 @@ export class SyncEngine {
     branch: Branch,
     records: RemoteRecord[],
     cursor: number,
+    live: boolean,
   ): Promise<void> {
     if (this.stopped) return;
     await this.db.transaction('rw', [...TABLE_NAMES, 'meta'], async () => {
@@ -242,7 +243,8 @@ export class SyncEngine {
         const local = await table.get(incoming.id);
         if (!local || incoming.updatedAt >= local.updatedAt) await table.put(incoming);
       }
-      const known = (await this.db.readMeta(`cursor:${branch}`)) ?? 0;
+      // Máy chủ chưa có gì thì vẫn ghi mốc 0, để biết là đã tải xong.
+      const known = (await this.db.readMeta(`cursor:${branch}`)) ?? (live ? -1 : 0);
       if (cursor > known) await this.db.writeMeta(`cursor:${branch}`, cursor);
     });
   }

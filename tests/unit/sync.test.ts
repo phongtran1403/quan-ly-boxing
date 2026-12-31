@@ -14,7 +14,7 @@ import {
 } from '../../src/sync/engine';
 import { parseFirebaseConfig } from '../../src/sync/firebaseConfig';
 import { keepWatching, RETRY_MS } from '../../src/sync/retry';
-import { coach, member, revenue } from './builders';
+import { coach, member, revenue } from '../builders';
 
 interface Listener {
   branch: Branch;
@@ -132,6 +132,13 @@ describe('đồng bộ', () => {
     a.engine.start();
     await vi.waitFor(() => expect(server.records.size).toBe(1));
     await vi.waitFor(() => expect(a.statuses.at(-1)?.state).toBe('synced'));
+  });
+
+  it('biết là đã tải xong, kể cả khi phòng tập chưa có gì', async () => {
+    const a = device(new FakeServer());
+    expect(await a.db.readMeta('cursor:shared')).toBeUndefined();
+    a.engine.start();
+    await vi.waitFor(async () => expect(await a.db.readMeta('cursor:shared')).toBe(0));
   });
 
   it('sửa khi mất mạng: lần sửa sau cùng thắng, bất kể máy nào lên mạng trước', async () => {

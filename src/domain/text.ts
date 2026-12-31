@@ -11,6 +11,14 @@ export function searchable(text: string): string {
   return stripDiacritics(text).toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Bàn phím tiếng Việt hay tự thêm dấu vào email, mật khẩu: gõ "example" thành "ẽample".
+ * Chrome còn đổi tên miền có dấu thành "xn--…" nên phải tìm cả dạng đó.
+ */
+export function hasMarks(text: string): boolean {
+  return /[^ -~]|@.*xn--/.test(text);
+}
+
 const HONORIFICS: Record<string, string> = {
   e: 'em',
   em: 'em',

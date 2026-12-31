@@ -1,0 +1,103 @@
+name: Thử trên điện thoại ảo
+
+on:
+  push:
+    # Bản mới nào cũng đổi số version trong file này.
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  android:
+    name: Android 16
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PHONE: Android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 25 }
+      - run: npm ci
+      - run: npm install -g appium@4 && appium driver install uiautomator2
+      - name: Bật tăng tốc cho máy ảo
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: &phone
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: npm run test:phones || (adb get-state && exit 1 || touch ket-qua/may-ao-da-tat)
+      - name: Chạy lại trên máy mới nếu máy ảo tự tắt giữa chừng
+        if: hashFiles('ket-qua/may-ao-da-tat') != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with: *phone
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'ket-qua-${{ github.job }}-${{ strategy.job-index }}', path: ket-qua }
+
+  iphone:
+    name: iPhone, iOS ${{ matrix.ios }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ios: '26.5', os: macos-26, xcode: '26.6' }
+          - { ios: '26.2', os: macos-15, xcode: '26.3' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    # GitHub có lúc hết máy Mac để cấp. Case không đạt thì việc dựng bảng ở dưới báo đỏ.
+    continue-on-error: true
+    env:
+      PHONE: iPhone
+      IOS: ${{ matrix.ios }}
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+      WDA: /tmp/wda/WebDriverAgentRunner-Runner.app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 25 }
+      - run: npm ci
+      - run: npm install -g appium@4 && appium driver install xcuitest
+      - name: Tải công cụ điều khiển dựng sẵn, tự dựng thì mất hơn mười phút
+        run: appium driver run xcuitest download-wda -- --outdir=/tmp/wda --platform=ios --kind=sim
+      - run: npm run test:phones
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'ket-qua-${{ github.job }}-${{ strategy.job-index }}', path: ket-qua }
+
+  report:
+    name: Bảng test case
+    if: always()
+    needs: [android, iphone]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with: { path: ket-qua }
+      - name: Lấy thêm kết quả trên trình duyệt của cùng bản mã
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$run" --pattern 'ket-qua-*' --dir ket-qua
+      - run: npm run test:report
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: Bảng test case, path: ket-qua }

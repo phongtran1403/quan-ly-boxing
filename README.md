@@ -23,10 +23,10 @@
 
 ### Cài vào máy
 
-| Máy     | Cách cài                                                                                                                                          |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| iPhone  | Mở địa chỉ trên bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính** → **Thêm**. Sau đó mở Sổ Boxing từ màn hình chính rồi mới nhập dữ liệu. |
-| Android | Mở địa chỉ trên bằng **Chrome** → **Cài đặt → Cài Sổ Boxing** trong ứng dụng, hoặc nút **⋮** → **Cài đặt ứng dụng**.                              |
+| Máy     | Cách cài                                                                                                                                                                                                                                                                                                                |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iPhone  | Mở địa chỉ trên bằng **Safari** → nút **Chia sẻ** → **Thêm vào Màn hình chính** → **Thêm**. Từ iOS 26, nút **Chia sẻ** nằm trong **⋯**; còn **Thêm vào Màn hình chính** thì bấm nút cuối cùng ở góc dưới bên phải (**Xem thêm** hoặc **Thêm**) mới hiện ra. Sau đó mở Sổ Boxing từ màn hình chính rồi mới nhập dữ liệu. |
+| Android | Mở địa chỉ trên bằng **Chrome** → **Cài đặt → Cài Sổ Boxing** trong ứng dụng, hoặc nút **⋮** → **Thêm vào Màn hình chính** → **Cài đặt**.                                                                                                                                                                               |
 
 **Cài đặt** mở bằng nút bánh răng ở góc trên màn hình **Hôm nay**.
 
@@ -35,7 +35,7 @@
 ### Đăng nhập
 
 - **Chủ phòng tập**, lần đầu tiên: điền email và mật khẩu mới, mở **Chưa có tài khoản?**, bấm **Tạo tài khoản chủ phòng tập**. Tài khoản đăng nhập đầu tiên trở thành chủ, sau đó không ai nhận lại được.
-- **HLV**: đăng nhập bằng email và mật khẩu mà quản trị gửi cho. Quên thì bấm **Quên mật khẩu**.
+- **HLV**: đăng nhập bằng email và mật khẩu mà quản trị gửi cho. Quên thì bấm **Quên mật khẩu**. Bàn phím tiếng Việt hay tự thêm dấu vào email (gõ `example` ra `ẽample`); ứng dụng sẽ nhắc để sửa.
 - **Dùng một mình**: bấm **Dùng riêng trên máy này**, không cần tài khoản. Khi đó dữ liệu chỉ có trên máy đó.
 
 ### Đưa dữ liệu Excel vào
@@ -68,7 +68,7 @@ Nghỉ lễ 4 ngày thì vào **Học viên → Cộng ngày hàng loạt**, ghi
 
 ### HLV và phân quyền
 
-Quản trị vào **Cài đặt → HLV và phân quyền → Thêm HLV**, đặt tên, rồi tạo tài khoản: nhập email của HLV, tự đặt mật khẩu, bật những việc HLV được làm. Bấm **Chép lời mời** để gửi địa chỉ ứng dụng qua Zalo.
+Quản trị vào **Cài đặt → HLV và phân quyền → Thêm HLV**, đặt tên, rồi tạo tài khoản: nhập email của HLV, tự đặt mật khẩu không dấu, bật những việc HLV được làm. Bấm **Chép lời mời** để gửi địa chỉ ứng dụng qua Zalo.
 
 | Quyền                   | Mặc định | HLV làm được gì                                                                                          |
 | ----------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
@@ -199,16 +199,16 @@ Khi ứng dụng có bản mới mà bảng xuất ra có thêm cột, hãy ché
 
 ### 3.1. Công nghệ
 
-| Phần          | Dùng                                     | Lý do                                                                            |
-| ------------- | ---------------------------------------- | -------------------------------------------------------------------------------- |
-| Dạng ứng dụng | PWA                                      | Cách duy nhất cài lên cả iPhone lẫn Android mà không qua cửa hàng, không mất phí |
-| Giao diện     | React 19, TypeScript (strict), CSS thuần | Phổ biến, dễ tìm người bảo trì                                                   |
-| Build         | Vite, vite-plugin-pwa                    | Tạo service worker để chạy khi mất mạng                                          |
-| Kho trong máy | Dexie (IndexedDB)                        | Có giao dịch, giao diện tự cập nhật khi dữ liệu đổi                              |
-| Lược đồ       | Zod                                      | Một nơi khai báo cho cả kiểu dữ liệu lẫn kiểm tra dữ liệu ngoài                  |
-| Đồng bộ       | Firebase Auth + Firestore                | Thời gian thực, miễn phí, không cần tự nuôi máy chủ                              |
-| Việc theo giờ | Google Apps Script                       | Chạy được theo lịch mà không mất phí, có sẵn quyền ghi Google Sheets             |
-| Kiểm thử      | Vitest, Playwright, Firebase Emulator    |                                                                                  |
+| Phần          | Dùng                                          | Lý do                                                                            |
+| ------------- | --------------------------------------------- | -------------------------------------------------------------------------------- |
+| Dạng ứng dụng | PWA                                           | Cách duy nhất cài lên cả iPhone lẫn Android mà không qua cửa hàng, không mất phí |
+| Giao diện     | React 19, TypeScript (strict), CSS thuần      | Phổ biến, dễ tìm người bảo trì                                                   |
+| Build         | Vite, vite-plugin-pwa                         | Tạo service worker để chạy khi mất mạng                                          |
+| Kho trong máy | Dexie (IndexedDB)                             | Có giao dịch, giao diện tự cập nhật khi dữ liệu đổi                              |
+| Lược đồ       | Zod                                           | Một nơi khai báo cho cả kiểu dữ liệu lẫn kiểm tra dữ liệu ngoài                  |
+| Đồng bộ       | Firebase Auth + Firestore                     | Thời gian thực, miễn phí, không cần tự nuôi máy chủ                              |
+| Việc theo giờ | Google Apps Script                            | Chạy được theo lịch mà không mất phí, có sẵn quyền ghi Google Sheets             |
+| Kiểm thử      | Vitest, Playwright, Firebase Emulator, Appium | Chạy được cả trên iOS và Android ảo, máy của GitHub cho dùng miễn phí            |
 
 ### 3.2. Kiến trúc
 
@@ -250,10 +250,13 @@ src/
   platform/     Việc riêng của điện thoại: cài đặt, chia sẻ file, gọi/Zalo/SMS
   styles/       app.css, gồm bảng màu sáng/tối ở đầu file
 apps-script/    Mã ghi Google Sheets lúc 02:00; plugin.ts đóng gói để ứng dụng đưa ra cho chép
-tests/
+tests/          Bộ test case, xem mục 3.8
   unit/         Nghiệp vụ, giáo án, kho dữ liệu, Excel, Apps Script, đồng bộ với máy chủ giả
-  e2e/          Luồng thật trên Chrome, gồm mất mạng và cập nhật phiên bản
-  emulator/     Với Firebase giả lập: quy tắc bảo mật, đồng bộ, quản trị và HLV trên hai máy
+  e2e/          Từng màn hình trên một máy, gồm mất mạng và cập nhật phiên bản
+  emulator/     Với Firebase giả lập: quy tắc bảo mật, quản trị và HLV trên hai máy
+  phones/       Cài và dùng trên iPhone ảo, Android ảo
+  manual.ts     Những case phải cầm điện thoại thật
+  report.ts     Dựng bảng test case và kết quả thành file Excel
 firestore.rules Quy tắc bảo mật của máy chủ đồng bộ
 ```
 
@@ -281,7 +284,7 @@ Ngày lưu dạng chuỗi `YYYY-MM-DD` theo giờ địa phương để không l
 ### 3.5. Quy tắc nghiệp vụ
 
 - **Gói hiện tại** là lần đóng tiền mới nhất. Ngày hết hạn vẫn được tập.
-- **Buổi còn lại** của vé = tổng số buổi − buổi đã tập từ trước − số ngày đã tích kể từ ngày đóng tiền.
+- **Buổi còn lại** của vé = tổng số buổi − buổi đã tập từ trước − số ngày đã tích kể từ ngày đóng tiền. Tập buổi cuối của vé cũ rồi mua vé mới ngay hôm đó thì vé mới đếm từ hôm sau (`countFrom`), để một buổi không bị trừ hai lần.
 - **Sắp hết hạn**: còn ≤ 2 ngày hoặc ≤ 2 buổi, giống định dạng có điều kiện trong file Excel. Đổi được trong Cài đặt.
 - **Gia hạn** khi còn hạn thì cộng nối tiếp hạn cũ; đã hết thì tính từ ngày đóng tiền.
 - **Cộng ngày hàng loạt** dời `endOn` và ghi lại lượt cộng trong `extensions`; bỏ lượt thì trừ lại đúng số ngày đó. Người không có ngày kết thúc thì không cần cộng.
@@ -346,7 +349,42 @@ Dữ liệu trên Firestore:
 
 **Giới hạn đã biết:** số tiền khách đóng nằm chung bản ghi với hạn gói. HLV không có quyền **Ghi đóng tiền** thì ứng dụng không hiện số tiền đó, nhưng người rành kỹ thuật vẫn đọc được bằng tài khoản HLV. Sổ hoa hồng của HLV khác thì máy chủ chặn hẳn.
 
-### 3.8. Khi cần sửa
+### 3.8. Test case
+
+Test case nằm ngay trong mã kiểm thử: tên bài là mã và tên case, `given` là điều kiện có trước, mỗi `step` là một bước "làm gì → thấy gì". Bảng Excel dựng từ kết quả chạy, nên luôn khớp với những gì đã thật sự được thử.
+
+| Mã  | Tính năng                      | Nằm ở                                                 |
+| --- | ------------------------------ | ----------------------------------------------------- |
+| VT  | Vé tích                        | `e2e/tickets`, `emulator/devices`                     |
+| CN  | Cộng ngày hàng loạt            | `e2e/extensions`, `emulator/devices`                  |
+| GS  | Đồng bộ Google Sheets          | `emulator/sheets`, `unit/appsScript`                  |
+| HL  | Hoa hồng và tài khoản của HLV  | `e2e/income`, `emulator/accounts`                     |
+| KC  | Khoản chi của HLV              | `emulator/approvals`                                  |
+| KT  | Khoản trừ của phòng tập        | `e2e/income`, `emulator/approvals`                    |
+| NT  | Xác nhận đã nhận tiền          | `e2e/income`, `emulator/approvals`, `unit/appsScript` |
+| PQ  | Phân quyền                     | `emulator/permissions`                                |
+| GD  | Giao diện                      | `e2e/phone`                                           |
+| DL  | Nhập, xuất, sao lưu dữ liệu    | `e2e/data`                                            |
+| GA  | Giáo án và bài tập             | `e2e/training`                                        |
+| CD  | Cài đặt, mất mạng, lên bản mới | `e2e/phone`, `emulator/devices`                       |
+| MT  | Cài và dùng trên máy           | `phones/phones`                                       |
+| TT  | Phải cầm điện thoại thật       | `manual.ts`                                           |
+
+Mỗi case chạy hai lượt, một cho iPhone và một cho Android:
+
+| Nhóm       | iPhone                                          | Android                   |
+| ---------- | ----------------------------------------------- | ------------------------- |
+| `e2e`      | WebKit (bộ máy của Safari) trên khung iPhone 17 | Chrome trên khung Pixel 7 |
+| `emulator` | Như trên, hai máy cùng nối tới Firebase giả lập | Như bên                   |
+| `phones`   | iPhone 17 ảo, iOS 26.5 và 26.2                  | Pixel 7 ảo, Android 16    |
+
+**Xem kết quả**: GitHub → **Actions** → **Thử trên điện thoại ảo** → lượt mới nhất → **Artifacts** → **Bảng test case**. Trong đó có cả ảnh chụp sau từng bước. Muốn chạy lại thì bấm **Run workflow**.
+
+Việc này báo đỏ khi có case không đạt. GitHub có lúc hết máy Mac để cấp cho iPhone ảo; khi đó các case ấy ghi **Chưa chạy**, hãy chạy lại sau.
+
+**Thêm case**: viết bài mới với mã kế tiếp theo mẫu có sẵn trong file cùng tính năng, bảng tự có thêm dòng.
+
+### 3.9. Khi cần sửa
 
 | Muốn                              | Sửa ở                                                                                                                                                          |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -367,7 +405,7 @@ Dữ liệu trên Firestore:
 
 ### Chạy trên máy tính
 
-Cần [Node.js](https://nodejs.org) 22.12 trở lên. Chạy kiểm thử trình duyệt cần có Google Chrome.
+Cần [Node.js](https://nodejs.org) 22.18 trở lên. Chạy kiểm thử trình duyệt cần có Google Chrome, phần iPhone cần thêm `npx playwright install webkit`.
 
 ```bash
 git clone https://github.com/phongtran1403/quan-ly-boxing.git
@@ -376,15 +414,17 @@ npm install
 npm run dev
 ```
 
-| Lệnh                | Việc                                                                  |
-| ------------------- | --------------------------------------------------------------------- |
-| `npm run dev`       | Chạy bản phát triển, sửa mã là thấy ngay                              |
-| `npm run build`     | Kiểm tra kiểu và build ra thư mục `dist/`                             |
-| `npm run preview`   | Chạy thử bản build tại `http://localhost:4173`                        |
-| `npm run check`     | Kiểu, ESLint, định dạng và kiểm thử nghiệp vụ                         |
-| `npm run test:e2e`  | Kiểm thử trên Chrome                                                  |
-| `npm run test:sync` | Kiểm thử tài khoản, quyền, đồng bộ với Firebase giả lập (cần Java 25) |
-| `npm run format`    | Tự định dạng mã                                                       |
+| Lệnh                  | Việc                                                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`         | Chạy bản phát triển, sửa mã là thấy ngay                                                                          |
+| `npm run build`       | Kiểm tra kiểu và build ra thư mục `dist/`                                                                         |
+| `npm run preview`     | Chạy thử bản build tại `http://localhost:4173`                                                                    |
+| `npm run check`       | Kiểu, ESLint, định dạng và kiểm thử nghiệp vụ                                                                     |
+| `npm run test:e2e`    | Từng màn hình, trên cả hai loại điện thoại. Chỉ một loại: đặt biến môi trường `PHONE=Android` hoặc `PHONE=iPhone` |
+| `npm run test:sync`   | Tài khoản, quyền, đồng bộ giữa hai máy, với Firebase giả lập (cần Java 25)                                        |
+| `npm run test:phones` | Trên điện thoại ảo (cần Appium; Android Studio cho `PHONE=Android`, máy Mac có Xcode cho `PHONE=iPhone`)          |
+| `npm run test:report` | Dựng `ket-qua/test-case.xlsx` từ những lượt vừa chạy                                                              |
+| `npm run format`      | Tự định dạng mã                                                                                                   |
 
 Trên Windows, nếu thư mục dự án có đường dẫn quá dài (khoảng 170 ký tự trở lên), kiểm thử tải file có thể báo `download.path: canceled`. Khi đó chạy `npm run test:e2e -- --output C:/tam`.
 
@@ -392,7 +432,7 @@ Biến môi trường khi build, đều tuỳ chọn: `BASE_PATH` là đường 
 
 ### Xuất bản
 
-Nếu `firestore.rules` có đổi thì đăng lên Firebase trước (mục 2.2, bước 4). Sau đó đẩy mã lên nhánh `main` là xong. GitHub Actions chạy đủ ba nhóm kiểm thử trên mọi nhánh; riêng `main` đạt hết thì xuất bản lên GitHub Pages. Điện thoại đã cài sẽ hiện thông báo **Có phiên bản mới**, bấm **Cập nhật** là đổi bản, dữ liệu giữ nguyên.
+Nếu `firestore.rules` có đổi thì đăng lên Firebase trước (mục 2.2, bước 4). Sau đó đẩy mã lên nhánh `main` là xong. GitHub Actions chạy `check`, `test:e2e` và `test:sync` trên mọi nhánh, đủ cả iPhone lẫn Android; riêng `main` đạt hết thì xuất bản lên GitHub Pages. Bản nào đổi số `version` thì chạy thêm trên điện thoại ảo (nửa tiếng tới một tiếng, không giữ chân việc xuất bản). Điện thoại đã cài sẽ hiện thông báo **Có phiên bản mới**, bấm **Cập nhật** là đổi bản, dữ liệu giữ nguyên.
 
 Thiết lập một lần cho repo mới: **Settings → Pages → Build and deployment → Source: GitHub Actions**. Với tài khoản GitHub miễn phí, Pages cần repo ở chế độ công khai.
 

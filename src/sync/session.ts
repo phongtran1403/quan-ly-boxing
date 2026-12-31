@@ -17,8 +17,13 @@ export type SyncState =
   | { state: 'no-access'; email: string }
   | { state: 'signed-in'; email: string; status: SyncStatus };
 
+const WRONG_LOGIN = 'Email hoặc mật khẩu không đúng.';
+
 const ERRORS: Record<string, string> = {
-  'auth/invalid-credential': 'Email hoặc mật khẩu không đúng.',
+  'auth/invalid-credential': WRONG_LOGIN,
+  // Dự án Firebase tắt chế độ giấu email thì báo hai mã này thay cho mã ở trên.
+  'auth/wrong-password': WRONG_LOGIN,
+  'auth/user-not-found': WRONG_LOGIN,
   'auth/invalid-email': 'Email không hợp lệ.',
   'auth/missing-email': 'Hãy nhập email trước.',
   'auth/email-already-in-use': 'Email này đã có tài khoản với mật khẩu khác. Hãy dùng email khác.',

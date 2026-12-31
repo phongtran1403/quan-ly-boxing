@@ -4,7 +4,7 @@ import { repository } from '../../data';
 import { newId } from '../../data/repository';
 import { firstOpenMonth, isMonthLocked, suggestedRate } from '../../domain/commission';
 import { formatDate, formatMonth, monthOf } from '../../domain/dates';
-import { renewalEnd, type MemberView } from '../../domain/membership';
+import { countingStart, renewalEnd, type MemberView } from '../../domain/membership';
 import { formatMoney, formatPercent } from '../../domain/money';
 import type { Draft, Package, Revenue } from '../../domain/schema';
 import { useFeedback } from '../../ui/Feedback';
@@ -111,9 +111,10 @@ function PackageForm({ view, initial, linked = null, isNew = false }: PackageFor
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const { isCounted, coachId, rate } = commission;
+    const countFrom = isNew && countingStart(view);
     const saved = await run(async () => {
       await repository.savePackage(
-        draft,
+        { ...draft, ...(countFrom && { countFrom }) },
         member.name,
         isSettled ? undefined : isCounted ? { coachId, rate } : null,
       );

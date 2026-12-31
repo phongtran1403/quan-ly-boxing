@@ -5,10 +5,10 @@ import { newId } from '../../data/repository';
 import type { Account } from '../../domain/access';
 import { suggestedRate } from '../../domain/commission';
 import type { Coach, Draft } from '../../domain/schema';
-import { nameKey } from '../../domain/text';
+import { hasMarks, nameKey } from '../../domain/text';
 import { syncSession } from '../../sync/session';
 import { useFeedback } from '../../ui/Feedback';
-import { TextField } from '../../ui/fields';
+import { PlainField, TextField } from '../../ui/fields';
 import { Page, Section } from '../../ui/Page';
 import { useAppData } from '../AppData';
 import { useSyncState } from '../syncState';
@@ -126,7 +126,7 @@ function NewAccountForm({ coach }: { coach: Draft<Coach> }) {
 
   return (
     <form className="form" onSubmit={(event) => void submit(event)}>
-      <TextField
+      <PlainField
         label="Email của HLV"
         type="email"
         autoComplete="off"
@@ -135,7 +135,7 @@ function NewAccountForm({ coach }: { coach: Draft<Coach> }) {
         onChange={setEmail}
         hint="Dùng email thật để HLV tự đặt lại được mật khẩu khi quên."
       />
-      <TextField
+      <PlainField
         label="Mật khẩu"
         autoComplete="off"
         autoCapitalize="none"
@@ -143,10 +143,14 @@ function NewAccountForm({ coach }: { coach: Draft<Coach> }) {
         minLength={6}
         value={password}
         onChange={setPassword}
-        hint="Ít nhất 6 ký tự. Bạn gửi mật khẩu này cho HLV."
+        hint="Ít nhất 6 ký tự, không dấu. Bạn gửi mật khẩu này cho HLV."
       />
       <PermissionFields value={grants} onChange={setGrants} />
-      <button type="submit" className="button primary" disabled={isBusy}>
+      <button
+        type="submit"
+        className="button primary"
+        disabled={isBusy || hasMarks(email) || hasMarks(password)}
+      >
         {isBusy ? 'Đang tạo…' : 'Tạo tài khoản'}
       </button>
     </form>

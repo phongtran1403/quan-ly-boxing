@@ -6,7 +6,10 @@ import { SignInForm } from './SignInForm';
 
 const LOCAL_ONLY_KEY = 'so-boxing.local-only';
 
-/** Máy chưa có dữ liệu thì phải đăng nhập, hoặc chọn dùng riêng, trước khi vào các màn hình. */
+/**
+ * Máy chưa có dữ liệu thì phải đăng nhập và tải xong sổ, hoặc chọn dùng riêng, trước khi vào các
+ * màn hình. Vào sớm hơn thì người dùng tưởng sổ trống.
+ */
 export function Gate({ children }: { children: ReactNode }) {
   const sync = useSyncState();
   const { isBlank } = useAppData();

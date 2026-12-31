@@ -84,6 +84,19 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/*
+ * iOS 26 cấp cho ứng dụng ngoài màn hình chính chiều cao theo nội dung trang: trang ngắn thì thanh
+ * thẻ lơ lửng trên một dải trống. Trang nào cũng cao bằng màn hình thì thanh thẻ nằm sát đáy.
+ * https://bugs.webkit.org/show_bug.cgi?id=313800
+ */
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    body {
+      min-block-size: 100lvh;
+    }
+  }
+}
+
 h1,
 h2,
 p,
@@ -641,7 +654,12 @@ svg.lucide {
   outline-color: var(--on-leather);
 }
 
+/* Vùng bấm cao 44px; lề âm bù lại phần dư để dòng chữ không bị đẩy ra xa. */
 .text-button {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  margin-block: -10px;
   padding: 0;
   border: 0;
   background: none;
@@ -1178,8 +1196,14 @@ input[type='month'] {
   text-align: start;
 }
 
+/* Safari trên iPhone bỏ qua chiều cao của ô chọn kiểu gốc, nên mũi tên phải tự vẽ. */
 select {
-  appearance: auto;
+  --arrow: 7px 7px no-repeat;
+  padding-inline-end: 36px;
+  background:
+    linear-gradient(45deg, transparent 50%, currentcolor 50%) right 19px center / var(--arrow),
+    linear-gradient(-45deg, transparent 50%, currentcolor 50%) right 12px center / var(--arrow),
+    var(--card);
 }
 
 ::placeholder {
@@ -1210,6 +1234,10 @@ select {
   font-size: 0.875rem;
   font-weight: 400;
   color: var(--ink-soft);
+}
+
+.warning {
+  color: var(--red);
 }
 
 .lead {
@@ -1302,6 +1330,9 @@ fieldset legend {
 
 .toggle label {
   flex: 1;
+  display: grid;
+  align-content: center;
+  min-block-size: 44px;
   font-weight: 600;
 }
 

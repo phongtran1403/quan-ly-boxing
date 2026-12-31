@@ -1,5 +1,6 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { formatMoney, parseMoney } from '../domain/money';
+import { hasMarks } from '../domain/text';
 
 interface FieldProps {
   label: string;
@@ -40,6 +41,16 @@ export function TextField({ label, hint, value, onChange, ...input }: TextFieldP
       )}
     </Field>
   );
+}
+
+/** Ô cho email và mật khẩu, những thứ không được có dấu. */
+export function PlainField({ value, hint, ...field }: TextFieldProps) {
+  const warning = hasMarks(value) && (
+    <strong className="warning" role="alert">
+      Đang có chữ bị thêm dấu, hãy sửa lại.
+    </strong>
+  );
+  return <TextField value={value} hint={warning || hint} {...field} />;
 }
 
 export function TextArea({

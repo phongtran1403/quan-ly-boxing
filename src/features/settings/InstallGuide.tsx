@@ -19,10 +19,11 @@ export function InstallGuide() {
           <ol>
             <li>
               Mở trang này bằng Safari, bấm nút Chia sẻ{' '}
-              <Share aria-label="hình ô vuông có mũi tên lên" />
+              <Share aria-label="hình ô vuông có mũi tên lên" />. Không thấy nút đó thì bấm ⋯ trước
             </li>
             <li>
-              Chọn Thêm vào MH chính <SquarePlus aria-hidden />, rồi bấm Thêm
+              Chọn Thêm vào Màn hình chính <SquarePlus aria-hidden />, rồi bấm Thêm. Không thấy mục
+              đó thì bấm nút cuối cùng ở góc dưới bên phải (Xem thêm hoặc Thêm) trước
             </li>
             <li>Mở Sổ Boxing từ màn hình chính rồi mới nhập dữ liệu</li>
           </ol>
@@ -33,7 +34,10 @@ export function InstallGuide() {
         </>
       )}
       {mode === 'manual' && (
-        <p>Trên Android, mở trang này bằng Chrome, bấm nút ⋮ rồi chọn Cài đặt ứng dụng.</p>
+        <p>
+          Trên Android, mở trang này bằng Chrome, bấm nút ⋮, chọn Thêm vào Màn hình chính, rồi bấm
+          Cài đặt.
+        </p>
       )}
     </div>
   );

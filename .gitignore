@@ -5,9 +5,11 @@ dev-dist/
 coverage/
 test-results/
 playwright-report/
+ket-qua/
 .firebase/
 *.log
 .env*
+!.env.emulator
 .DS_Store
 
 # Dữ liệu khách hàng thật: không bao giờ đưa lên GitHub

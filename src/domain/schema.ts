@@ -66,6 +66,8 @@ export const packageSchema = base.extend({
   note: z.string(),
   /** `endOn` đã gồm các ngày này; giữ lại để xem và hoàn tác. */
   extensions: z.array(extensionSchema).default([]),
+  /** Chỉ đếm buổi từ ngày này, vì những buổi trước đó gói cũ đã gánh. Không có = từ ngày đóng tiền. */
+  countFrom: isoDate.optional(),
 });
 
 /** Một dòng doanh thu tính hoa hồng cho một HLV. Số âm là hoàn tiền. */

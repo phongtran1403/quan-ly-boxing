@@ -8,7 +8,7 @@ import { LockedMonthError, Repository } from '../../src/data/repository';
 import { DEFAULT_PERMISSIONS, OWNER_ACCESS, type Access } from '../../src/domain/access';
 import { DEFAULT_SETTINGS, FIRST_COACH_ID, SETTINGS_ID } from '../../src/domain/defaults';
 import type { Draft, Lesson, Member, Package } from '../../src/domain/schema';
-import { adjustment, coach, member, pack, revenue } from './builders';
+import { adjustment, coach, member, pack, revenue } from '../builders';
 
 let db: AppDatabase;
 let repository: Repository;

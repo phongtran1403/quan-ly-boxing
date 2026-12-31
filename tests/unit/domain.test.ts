@@ -27,6 +27,7 @@ import {
 import {
   buildMemberView,
   buildRoster,
+  countingStart,
   describeRemaining,
   needsRenewal,
   reminderMessage,
@@ -35,8 +36,8 @@ import {
 import { parseMoney } from '../../src/domain/money';
 import { formatSchedule, parseSchedule, shiftFor } from '../../src/domain/schedule';
 import { DEFAULT_SETTINGS, FIRST_COACH_ID } from '../../src/domain/defaults';
-import { nameKey, normalizePhone, searchable } from '../../src/domain/text';
-import { adjustment, attended, member, pack, revenue } from './builders';
+import { hasMarks, nameKey, normalizePhone, searchable } from '../../src/domain/text';
+import { adjustment, attended, member, pack, revenue } from '../builders';
 
 const TODAY = '2026-12-30';
 
@@ -111,6 +112,13 @@ describe('đọc dữ liệu gõ tay', () => {
   });
 });
 
+it('nhận ra dấu mà bàn phím tiếng Việt tự thêm vào email, mật khẩu', () => {
+  for (const text of ['hlv@ẽample.com', 'thầy@example.com', 'hlv@xn--ample-b61b.com', 'bõing'])
+    expect(hasMarks(text)).toBe(true);
+  for (const text of ['', 'hlv.1+a@example.com', 'Boxing 2027!', 'xn--mat-khau'])
+    expect(hasMarks(text)).toBe(false);
+});
+
 describe('trạng thái gói tập', () => {
   const view = (patch: Parameters<typeof pack>[0], dates: string[] = []) =>
     buildMemberView(member(), [pack(patch)], dates, TODAY, DEFAULT_SETTINGS);
@@ -142,6 +150,39 @@ describe('trạng thái gói tập', () => {
     ]);
     expect(ticket.stamps).toEqual(['2026-12-02', '2026-12-09']);
     expect(ticket.sessionsLeft).toBe(10);
+  });
+
+  describe('mua vé mới khi vừa tập xong', () => {
+    const leftAfterRenewal = (
+      old: Parameters<typeof pack>[0],
+      dates: string[],
+      renewal: Parameters<typeof pack>[0] = {},
+    ) => {
+      const before = view({ endOn: null, totalSessions: 12, ...old }, dates);
+      const next = pack({ paidOn: TODAY, endOn: null, totalSessions: 12, ...renewal });
+      const start = countingStart(before);
+      return buildMemberView(
+        member(),
+        [{ ...next, ...(start && { countFrom: start }) }],
+        dates,
+        TODAY,
+        DEFAULT_SETTINGS,
+      ).sessionsLeft;
+    };
+
+    it('buổi gói cũ còn gánh được thì vé mới không trừ thêm', () => {
+      expect(leftAfterRenewal({ usedBefore: 11 }, [TODAY])).toBe(12);
+      expect(leftAfterRenewal({ totalSessions: null, endOn: TODAY }, [TODAY])).toBe(12);
+      // Ghi sổ muộn: khách đóng tiền hôm 28, hôm nay mới nhập.
+      const dates = ['2026-12-28', TODAY];
+      expect(leftAfterRenewal({ usedBefore: 8 }, dates, { paidOn: '2026-12-28' })).toBe(12);
+      expect(leftAfterRenewal({ usedBefore: 11 }, dates, { paidOn: '2026-12-28' })).toBe(11);
+    });
+
+    it('gói cũ hết buổi hoặc hết hạn rồi thì buổi hôm nay tính vào vé mới', () => {
+      expect(leftAfterRenewal({ usedBefore: 12 }, [TODAY])).toBe(11);
+      expect(leftAfterRenewal({ endOn: '2026-12-29' }, [TODAY])).toBe(11);
+    });
   });
 
   it('lấy lần đóng tiền mới nhất làm gói hiện tại', () => {

@@ -20,7 +20,7 @@ import {
   weekStart,
 } from '../../src/domain/training';
 import { parseTraining } from '../../src/excel/parseTraining';
-import { exercise, lesson as buildLesson, sheet } from './builders';
+import { exercise, lesson as buildLesson, sheet } from '../builders';
 
 const { weekFocus } = DEFAULT_SETTINGS;
 

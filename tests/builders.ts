@@ -1,5 +1,5 @@
-import { emptyPayroll } from '../../src/domain/commission';
-import { DEFAULT_SETTINGS, FIRST_COACH_ID } from '../../src/domain/defaults';
+import { emptyPayroll } from '../src/domain/commission';
+import { DEFAULT_SETTINGS, FIRST_COACH_ID } from '../src/domain/defaults';
 import {
   attendanceId,
   type Adjustment,
@@ -10,10 +10,15 @@ import {
   type Member,
   type Package,
   type Payroll,
+  type RecordTypes,
   type Revenue,
   type Settings,
-} from '../../src/domain/schema';
-import type { Cell, Sheet } from '../../src/excel/readXlsx';
+  type TableName,
+} from '../src/domain/schema';
+import type { Cell, Sheet } from '../src/excel/readXlsx';
+
+/** Một sổ dựng sẵn: chỉ cần nêu những bảng mà case dùng tới. */
+export type Book = Partial<{ [K in TableName]: RecordTypes[K][] }>;
 
 const meta = { updatedAt: 1, deleted: 0, dirty: 0 } as const;
 

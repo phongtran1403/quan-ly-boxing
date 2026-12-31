@@ -1,5 +1,12 @@
 import { groupBy } from './collections';
-import { addMonths, daysBetween, daysUntilBirthday, weekdayOf, type ISODate } from './dates';
+import {
+  addDays,
+  addMonths,
+  daysBetween,
+  daysUntilBirthday,
+  weekdayOf,
+  type ISODate,
+} from './dates';
 import type { Attendance, Member, Package, Settings, Shift } from './schema';
 import { shiftFor } from './schedule';
 
@@ -26,10 +33,24 @@ function comparePackages(a: Package, b: Package): number {
   );
 }
 
-/** Mọi lần điểm danh kể từ ngày đóng tiền đều tính vào gói hiện tại. */
+/** Điểm danh kể từ ngày đóng tiền thì tính vào gói hiện tại, trừ những buổi gói cũ đã gánh. */
 function stampsOf(current: Package, attendedDates: readonly ISODate[]): ISODate[] {
-  const from = current.paidOn ?? '';
-  return attendedDates.filter((date) => date >= from).sort();
+  const { paidOn, countFrom = '' } = current;
+  return attendedDates.filter((date) => date >= (paidOn ?? '') && date >= countFrom).sort();
+}
+
+/**
+ * Gói mới đếm buổi từ ngày nào: sau buổi cuối mà gói cũ còn gánh được. Khách tập buổi cuối của vé
+ * rồi đóng tiền ngay hôm đó thì buổi ấy thuộc vé cũ, vé mới không trừ thêm lần nữa.
+ */
+export function countingStart({ current, stamps }: MemberView): ISODate | undefined {
+  if (!current) return undefined;
+  const { totalSessions, usedBefore, endOn } = current;
+  const covered = stamps
+    .slice(0, Math.max(0, (totalSessions ?? Infinity) - usedBefore))
+    .filter((date) => !endOn || date <= endOn);
+  const last = covered[covered.length - 1];
+  return last && addDays(last, 1);
 }
 
 /** Vé tích: gói tính theo số buổi, đi ngày nào HLV tích ngày đó. */

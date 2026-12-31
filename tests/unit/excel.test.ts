@@ -14,7 +14,7 @@ import {
 } from '../../src/excel/readXlsx';
 import { customerTables, trainingTables } from '../../src/reports/tables';
 import { emptyPayroll } from '../../src/domain/commission';
-import { adjustment, attended, coach, member, pack, revenue, sheet } from './builders';
+import { adjustment, attended, coach, member, pack, revenue, sheet } from '../builders';
 
 const GREY = '999999';
 const GOLD = 'F1C232';

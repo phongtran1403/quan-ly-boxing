@@ -1,3 +1,4 @@
+import { decode, type FirestoreValue } from '../../apps-script/firestore';
 import { encodeFields } from '../firestoreRest';
 
 export const PROJECT = 'demo-boxing';
@@ -27,6 +28,15 @@ export async function seed(path: string, data: object): Promise<void> {
     headers: PROJECT_OWNER,
     body: JSON.stringify({ fields: encodeFields(data) }),
   });
+}
+
+/** Đọc một tài liệu, bỏ qua các quy tắc. */
+export async function read(path: string): Promise<unknown> {
+  const url = `http://${FIRESTORE_HOST}/v1/${DATABASE}/documents/${path}`;
+  const { fields } = (await request(url, { headers: PROJECT_OWNER })) as {
+    fields: Record<string, FirestoreValue>;
+  };
+  return decode({ mapValue: { fields } });
 }
 
 /** Tạo sẵn một tài khoản đăng nhập, trả về mã của nó. */

@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { hasMarks } from '../../domain/text';
 import { syncSession } from '../../sync/session';
 import { useFeedback } from '../../ui/Feedback';
-import { TextField } from '../../ui/fields';
+import { PlainField } from '../../ui/fields';
 import { useAction } from '../useAction';
 
 /** Đăng nhập cho cả quản trị lẫn HLV. `notice` là lý do vừa bị đăng xuất, nếu có. */
@@ -24,7 +25,7 @@ export function SignInForm({ notice }: { notice: string | null }) {
           {notice}
         </p>
       )}
-      <TextField
+      <PlainField
         label="Email"
         type="email"
         autoComplete="username"
@@ -32,7 +33,7 @@ export function SignInForm({ notice }: { notice: string | null }) {
         value={email}
         onChange={setEmail}
       />
-      <TextField
+      <PlainField
         label="Mật khẩu"
         type="password"
         autoComplete="current-password"
@@ -41,13 +42,13 @@ export function SignInForm({ notice }: { notice: string | null }) {
         value={password}
         onChange={setPassword}
       />
-      <button type="submit" className="button primary" disabled={isBusy}>
+      <button type="submit" className="button primary" disabled={isBusy || hasMarks(email)}>
         {isBusy ? 'Đang đăng nhập…' : 'Đăng nhập'}
       </button>
       <button
         type="button"
         className="button plain"
-        disabled={isBusy}
+        disabled={isBusy || hasMarks(email)}
         onClick={() =>
           void run(async () => {
             await syncSession.sendPasswordReset(email);
@@ -67,7 +68,13 @@ export function SignInForm({ notice }: { notice: string | null }) {
           <button
             type="button"
             className="button"
-            disabled={isBusy || !email.trim() || password.length < 6}
+            disabled={
+              isBusy ||
+              !email.trim() ||
+              password.length < 6 ||
+              hasMarks(email) ||
+              hasMarks(password)
+            }
             onClick={() => void run(() => syncSession.signUp(email.trim(), password))}
           >
             Tạo tài khoản chủ phòng tập

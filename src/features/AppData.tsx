@@ -40,7 +40,7 @@ export interface AppData {
   attendance: Attendance[];
   lessons: Lesson[];
   exercises: Exercise[];
-  /** Chưa có gì trong sổ và cũng chưa biết máy này của ai. */
+  /** Chưa có gì trong sổ và cũng chưa tải xong sổ của phòng tập nào. */
   isBlank: boolean;
 }
 
@@ -77,6 +77,7 @@ function loadAll() {
       exercises,
       session,
       accounts,
+      cursor,
     ] = await Promise.all([
       db.coaches.filter(live).toArray(),
       db.members.filter(live).toArray(),
@@ -90,6 +91,7 @@ function loadAll() {
       db.exercises.filter(live).toArray(),
       db.readMeta('session'),
       db.readMeta('accounts'),
+      db.readMeta('cursor:shared'),
     ]);
     coaches.sort((a, b) => a.order - b.order);
     members.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
@@ -105,6 +107,7 @@ function loadAll() {
       exercises,
       session,
       accounts: accounts ?? [],
+      isDownloaded: cursor !== undefined,
     };
   });
 }
@@ -148,7 +151,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       attendance,
       lessons,
       exercises,
-      isBlank: !tables.session && views.length === 0 && lessons.length + exercises.length === 0,
+      isBlank:
+        !tables.isDownloaded && views.length === 0 && lessons.length + exercises.length === 0,
     };
   }, [tables, today]);
 

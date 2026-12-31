@@ -22,7 +22,7 @@ export interface MetaValues {
   accounts: Account[];
   /** Đã gộp dữ liệu mà bản 1.x để trên máy chủ. */
   legacyMerged: boolean;
-  /** Mốc máy chủ đã đọc tới, theo từng nhánh dữ liệu. */
+  /** Mốc máy chủ đã đọc tới, theo từng nhánh dữ liệu. Chưa có mốc là chưa tải xong lần nào. */
   [cursor: `cursor:${string}`]: number;
 }
 

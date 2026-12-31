@@ -50,7 +50,7 @@ import {
   payroll,
   revenue,
   settings,
-} from '../unit/builders';
+} from '../builders';
 import {
   AUTH_HOST,
   DATABASE,

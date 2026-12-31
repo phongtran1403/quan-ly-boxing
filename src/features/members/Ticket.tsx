@@ -23,10 +23,10 @@ function slotsOf({ current, stamps }: MemberView): Slot[] {
 
 /** Vé tích: học viên đi tập ngày nào, HLV đóng dấu ngày đó lên vé. */
 export function Ticket({ view }: { view: MemberView }) {
-  const { today, allows } = useAppData();
+  const { today, allows, attendance } = useAppData();
   const { member, current, stamps, usedSessions, status } = view;
   const total = current?.totalSessions ?? 0;
-  const isStampedToday = stamps.includes(today);
+  const isPresent = attendance.some((item) => item.date === today && item.memberId === member.id);
 
   return (
     <div className={`ticket ${status}`}>
@@ -59,14 +59,15 @@ export function Ticket({ view }: { view: MemberView }) {
       <p className="package-dates">
         Đã tập {usedSessions.toLocaleString('vi-VN')} buổi
         {current?.endOn && `, vé dùng đến ${formatDate(current.endOn)}`}
+        {isPresent && !stamps.includes(today) && '. Buổi hôm nay đã tính vào gói trước'}
       </p>
       {allows('attendance') && (
         <button
           type="button"
-          className={isStampedToday ? 'button' : 'button primary'}
-          onClick={() => void repository.setAttendance(today, member.id, !isStampedToday)}
+          className={isPresent ? 'button' : 'button primary'}
+          onClick={() => void repository.setAttendance(today, member.id, !isPresent)}
         >
-          {isStampedToday ? 'Bỏ tích hôm nay' : 'Tích hôm nay'}
+          {isPresent ? 'Bỏ tích hôm nay' : 'Tích hôm nay'}
         </button>
       )}
     </div>

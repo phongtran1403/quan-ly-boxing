@@ -51,5 +51,6 @@ export default defineConfig({
     environment: 'happy-dom',
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     setupFiles: ['tests/setup.ts'],
+    reporters: ['default', ['json', { outputFile: 'ket-qua/unit.json' }]],
   },
 });

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useLocation } from 'wouter';
 import { repository } from '../../data';
 import {
   hasBuiltInConfig,
@@ -40,6 +41,7 @@ function SignedIn({ email }: { email: string }) {
   const { access, coaches } = useAppData();
   const { toast, confirm } = useFeedback();
   const { run, isBusy } = useAction();
+  const [, navigate] = useLocation();
   const status = sync.state === 'signed-in' ? sync.status : null;
   const { text, tone } = describeSyncState(sync);
   const coach = coaches.find((item) => item.id === access.coachId);
@@ -55,7 +57,8 @@ function SignedIn({ email }: { email: string }) {
       action: unsent > 0 ? 'Vẫn đăng xuất' : 'Đăng xuất',
       danger: unsent > 0,
     });
-    if (accepted) await run(() => syncSession.signOut());
+    // Người đăng nhập sau bắt đầu từ Hôm nay, không phải từ trang này.
+    if (accepted && (await run(() => syncSession.signOut()))) navigate('/', { replace: true });
   };
 
   const discard = async () => {
