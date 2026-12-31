@@ -48,7 +48,8 @@ export function ImportPage() {
     <Page title="Nhập từ Excel" backTo="/settings">
       <p className="lead">
         Chọn file .xlsx có cột "Tên khách hàng" ở dòng đầu. Sheet hoa hồng và sheet ca tập được đọc
-        cùng lúc. File chỉ được đọc trên máy này, không gửi đi đâu.
+        cùng lúc. File Excel chỉ được đọc trên máy này. Nếu đã bật đồng bộ, dữ liệu nhập vào sẽ lên
+        Firebase của bạn như mọi dữ liệu khác.
       </p>
       <label className="button primary file-button">
         <FileSpreadsheet aria-hidden />

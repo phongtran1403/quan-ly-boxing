@@ -35,7 +35,7 @@
 2. Trong ứng dụng: **Cài đặt → Nhập từ Excel → Chọn file Excel**.
 3. Đối chiếu số hoa hồng từng tháng và đọc mục **Chỗ cần xem lại**, rồi bấm **Nhập vào sổ**.
 
-File chỉ được đọc trên máy, không gửi đi đâu. Nhập lại lần nữa chỉ thêm dòng mới, không đè lên những gì đã sửa trong ứng dụng.
+File Excel chỉ được đọc trên máy. Nếu đã bật đồng bộ, dữ liệu nhập vào sẽ lên Firebase của bạn như mọi dữ liệu khác. Nhập lại lần nữa chỉ thêm dòng mới, không đè lên những gì đã sửa trong ứng dụng.
 
 ### Năm màn hình
 
