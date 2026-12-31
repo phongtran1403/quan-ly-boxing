@@ -69,7 +69,9 @@ Khi **chưa** bật đồng bộ, dữ liệu chỉ có trên một máy: mất 
 
 ### 2.2. Đồng bộ nhiều máy
 
-Làm một lần trên máy tính, khoảng năm bước. Dùng gói **Spark** miễn phí.
+**Đã làm ngày 31/12/2026** cho dự án Firebase `so-boxing` (gói Spark, Firestore bản Standard đặt tại Singapore, đăng nhập bằng email và mật khẩu, quy tắc giống hệt [`firestore.rules`](firestore.rules)). Trang quản lý: [console.firebase.google.com/project/so-boxing](https://console.firebase.google.com/project/so-boxing).
+
+Các bước dưới đây để dựng lại từ đầu khi cần. Làm một lần trên máy tính, dùng gói **Spark** miễn phí.
 
 1. Vào [console.firebase.google.com](https://console.firebase.google.com), bấm **Add project** và tạo dự án. Không cần bật Google Analytics.
 2. **Security → Authentication → Sign-in method**: bật **Email/password**, bấm **Save**.
@@ -81,7 +83,7 @@ Trên điện thoại thứ nhất: **Cài đặt → Đồng bộ nhiều máy*
 
 Trên các máy khác: dán cùng mã kết nối (nút **Sao chép mã kết nối cho máy khác** ở máy thứ nhất), rồi **Đăng nhập** bằng cùng tài khoản.
 
-**Không muốn dán mã trên từng máy?** Tạo biến `FIREBASE_CONFIG` trên GitHub với nội dung là JSON, rồi chạy lại workflow:
+**Không muốn dán mã trên từng máy?** Tạo biến `FIREBASE_CONFIG` trên GitHub, dán nguyên đoạn mã của bước 5 hoặc dạng JSON dưới đây, rồi chạy lại workflow. Khi đó mỗi máy chỉ cần đăng nhập:
 
 ```json
 { "apiKey": "…", "authDomain": "…", "projectId": "…", "appId": "…" }
