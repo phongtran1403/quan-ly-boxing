@@ -18,6 +18,8 @@ const AUTH_ERRORS: Record<string, string> = {
   'auth/too-many-requests': 'Thử sai quá nhiều lần. Đợi vài phút rồi thử lại.',
   'auth/network-request-failed': 'Không có mạng. Kiểm tra kết nối rồi thử lại.',
   'auth/operation-not-allowed': 'Firebase chưa bật cách đăng nhập Email/Password.',
+  'auth/admin-restricted-operation':
+    'Đã khoá tạo tài khoản mới. Hãy bấm Đăng nhập bằng tài khoản đã có.',
   'auth/configuration-not-found': 'Firebase chưa bật Authentication.',
   'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Mã kết nối sai: apiKey không hợp lệ.',
   'permission-denied': 'Firebase từ chối truy cập. Kiểm tra lại phần Rules của Firestore.',

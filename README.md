@@ -89,7 +89,7 @@ Trên các máy khác: dán cùng mã kết nối (nút **Sao chép mã kết n�
 { "apiKey": "…", "authDomain": "…", "projectId": "…", "appId": "…" }
 ```
 
-Mã kết nối Firebase không phải mật khẩu và được phép công khai. Thứ bảo vệ dữ liệu là tài khoản đăng nhập và `firestore.rules`. Vì vậy đừng bỏ qua bước 4 và hãy đặt mật khẩu mạnh. Sau khi mọi máy đã đăng nhập, nên tắt việc tự tạo tài khoản trong phần **Settings** của Authentication.
+Mã kết nối Firebase không phải mật khẩu và được phép công khai. Thứ bảo vệ dữ liệu là tài khoản đăng nhập và `firestore.rules`. Vì vậy đừng bỏ qua bước 4 và hãy đặt mật khẩu mạnh. Sau khi tạo xong tài khoản, hãy tắt việc tự đăng ký: **Authentication → Settings → User actions**, bỏ chọn **Enable create (sign-up)**, bấm **Save**. Dự án `so-boxing` đã tắt; muốn thêm tài khoản thì dùng **Authentication → Users → Add user**. Quên mật khẩu thì vào cùng trang đó, bấm **⋮** cạnh tài khoản → **Reset password**.
 
 Hạn mức miễn phí của Firestore là 50.000 lượt đọc và 20.000 lượt ghi mỗi ngày, 1 GiB lưu trữ ([nguồn](https://firebase.google.com/docs/firestore/quotas)). Một lớp vài trăm học viên dùng rất ít so với mức này. Vượt hạn mức thì đồng bộ tạm dừng tới hôm sau, không phát sinh tiền.
 
