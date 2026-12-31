@@ -179,7 +179,7 @@ Hàm `caiDat` đặt lịch 02:00 (giờ Việt Nam) và ghi thử ngay một l�
 | `script.external_request` | Gọi tới máy chủ Firestore                |
 | `script.scriptapp`        | Đặt lịch chạy hằng đêm                   |
 
-Khi ứng dụng có bản mới mà bảng xuất ra có thêm cột, hãy chép mã và dán lại (bước 2). Mã nguồn của phần này ở thư mục `apps-script/`.
+Đoạn mã không tự đổi theo ứng dụng. Khi bản mới có thêm cột hoặc đổi cách đếm buổi, hãy chép mã, dán lại (bước 2), lưu rồi chạy `caiDat`. Mã nguồn của phần này ở thư mục `apps-script/`, dùng chung `domain/membership.ts` và `reports/tables.ts` với ứng dụng.
 
 ### 2.4. Dữ liệu cất ở đâu trên máy
 
@@ -392,6 +392,7 @@ Việc này báo đỏ khi có case không đạt. GitHub có lúc hết máy Ma
 | Thêm một bảng                     | `schema.ts` → tăng `version()` trong `db.ts` → danh sách bảng và quyền trong `firestore.rules`, rồi **đăng lại quy tắc** (mục 2.2, bước 4) trước khi xuất bản  |
 | Thêm một quyền                    | `PERMISSIONS` trong `domain/access.ts` → `firestore.rules` → `tests/emulator/firestore.test.ts`                                                                |
 | Thêm cột cho Excel, Google Sheets | `reports/tables.ts`; sau khi xuất bản thì chép lại mã Apps Script (mục 2.3)                                                                                    |
+| Đổi cách đếm buổi, ngày hết hạn   | `domain/membership.ts`; sau khi xuất bản thì chép lại mã Apps Script (mục 2.3)                                                                                 |
 | Đổi giờ ghi Google Sheets         | `HOUR` trong `apps-script/main.ts`, rồi chép lại mã và chạy `caiDat`                                                                                           |
 | Đổi màu, cỡ chữ                   | Đầu file `src/styles/app.css`                                                                                                                                  |
 | Đổi biểu tượng                    | `public/favicon.svg` rồi `npm run icons`                                                                                                                       |
