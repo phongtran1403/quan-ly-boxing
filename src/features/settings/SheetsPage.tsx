@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { repository } from '../../data';
-import { daysBetween, formatDate, toISODate } from '../../domain/dates';
+import { daysBetween, formatDate, toISODate, type ISODate } from '../../domain/dates';
 import type { SheetsReport } from '../../sync/backend';
 import { loadFirebaseConfig } from '../../sync/firebaseConfig';
 import { syncSession } from '../../sync/session';
@@ -27,11 +27,7 @@ export function SheetsPage() {
   return (
     <Page title="Google Sheets" subtitle="Tự ghi lúc 02:00 mỗi đêm" backTo="/settings">
       {sync.state === 'signed-in' ? (
-        <>
-          <LastRun />
-          <FilesForm />
-          <SetupGuide />
-        </>
+        <SheetsSettings />
       ) : (
         <p className="empty-line">
           Hãy đăng nhập ở Cài đặt, mục Tài khoản trước. Bản ghi hằng đêm lấy số liệu từ máy chủ.
@@ -44,28 +40,50 @@ export function SheetsPage() {
 /** Ghi mỗi đêm nên hai ngày không có bản mới là lịch đã ngừng chạy. */
 const STALE_AFTER_DAYS = 2;
 
-function LastRun() {
+function formatRun({ at }: SheetsReport): string {
+  const time = at.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  return `${time} ngày ${formatDate(toISODate(at))}`;
+}
+
+/** null = bản ghi hằng đêm đang chạy bình thường. */
+function problemOf(report: SheetsReport, today: ISODate): string | null {
+  const when = formatRun(report);
+  if (!report.ok) return `Lần ghi lúc ${when} bị lỗi: ${report.message}`;
+  return daysBetween(toISODate(report.at), today) >= STALE_AFTER_DAYS
+    ? `Mấy đêm nay không ghi được, lần gần nhất lúc ${when}. Hãy chạy lại hàm caiDat như bước 3.`
+    : null;
+}
+
+function SheetsSettings() {
   const { today } = useAppData();
-  const [report, setReport] = useState<SheetsReport | null>(null);
+  /** undefined = đang hỏi máy chủ; null = chưa ghi lần nào, hoặc không hỏi được. */
+  const [report, setReport] = useState<SheetsReport | null>();
   useEffect(() => {
-    // Không đọc được thì chỉ là không hiện dòng này, phần còn lại vẫn dùng bình thường.
-    syncSession.readSheetsReport().then(setReport, () => undefined);
+    syncSession.readSheetsReport().then(setReport, () => setReport(null));
   }, []);
-  if (!report) return null;
-  const time = report.at.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  const date = toISODate(report.at);
-  const when = `${time} ngày ${formatDate(date)}`;
-  const problem = !report.ok
-    ? `Lần ghi lúc ${when} bị lỗi: ${report.message}`
-    : daysBetween(date, today) >= STALE_AFTER_DAYS
-      ? `Mấy đêm nay không ghi được, lần gần nhất lúc ${when}. Hãy chạy lại hàm caiDat như bước 3.`
-      : null;
-  return problem ? (
-    <p className="error" role="alert">
-      {problem}
-    </p>
-  ) : (
-    <p className="sync ok">Ghi gần nhất lúc {when}.</p>
+  const problem = report ? problemOf(report, today) : null;
+  return (
+    <>
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
+      {report && !problem && <p className="sync ok">Ghi gần nhất lúc {formatRun(report)}.</p>}
+      <FilesForm />
+      {report && !problem ? (
+        <details className="disclosure">
+          <summary>Cài lại đoạn mã ghi hằng đêm</summary>
+          <SetupGuide />
+        </details>
+      ) : (
+        report !== undefined && (
+          <Section title="Cài một lần">
+            <SetupGuide />
+          </Section>
+        )
+      )}
+    </>
   );
 }
 
@@ -137,42 +155,40 @@ function SetupGuide() {
     (await import('../../../apps-script/appsscript.json?raw')).default;
 
   return (
-    <Section title="Cài một lần">
-      <div className="notice">
-        <p>
-          Làm trên máy tính, bằng tài khoản Google vừa là chủ dự án Firebase vừa sửa được hai file.
-        </p>
-        <ol>
-          <li>
-            Mở{' '}
-            <a className="text-button" href="https://script.new" target="_blank" rel="noreferrer">
-              script.new
-            </a>
-            , xoá hết chữ có sẵn, bấm Chép mã rồi dán vào.
-          </li>
-          <li>
-            Vào Cài đặt dự án (bánh răng), bật &quot;Hiển thị tệp kê khai appsscript.json&quot;.
-            Quay lại trang mã, mở appsscript.json, bấm Chép quyền rồi dán đè lên.
-          </li>
-          <li>Bấm Lưu, chọn hàm caiDat, bấm Chạy, rồi bấm Cho phép khi Google hỏi.</li>
-        </ol>
-        <div className="button-grid">
-          <button
-            type="button"
-            className="button"
-            onClick={() => void copy(readCode, 'Đã chép mã.')}
-          >
-            Chép mã
-          </button>
-          <button
-            type="button"
-            className="button"
-            onClick={() => void copy(readManifest, 'Đã chép phần quyền.')}
-          >
-            Chép quyền
-          </button>
-        </div>
+    <div className="notice">
+      <p>
+        Làm trên máy tính, bằng tài khoản Google vừa là chủ dự án Firebase vừa sửa được hai file.
+      </p>
+      <ol>
+        <li>
+          Mở{' '}
+          <a className="text-button" href="https://script.new" target="_blank" rel="noreferrer">
+            script.new
+          </a>
+          , xoá hết chữ có sẵn, bấm Chép mã rồi dán vào.
+        </li>
+        <li>
+          Vào Cài đặt dự án (bánh răng), bật &quot;Hiển thị tệp kê khai appsscript.json&quot;. Quay
+          lại trang mã, mở appsscript.json, bấm Chép quyền rồi dán đè lên.
+        </li>
+        <li>Bấm Lưu, chọn hàm caiDat, bấm Chạy, rồi bấm Xem lại quyền khi Google hỏi.</li>
+        <li>
+          Google báo chưa xác minh vì đoạn mã là của riêng bạn. Bấm dòng chữ đỏ &quot;Truy cập …
+          (không an toàn)&quot;, bấm Chọn tất cả, rồi bấm Tiếp tục.
+        </li>
+      </ol>
+      <div className="button-grid">
+        <button type="button" className="button" onClick={() => void copy(readCode, 'Đã chép mã.')}>
+          Chép mã
+        </button>
+        <button
+          type="button"
+          className="button"
+          onClick={() => void copy(readManifest, 'Đã chép phần quyền.')}
+        >
+          Chép quyền
+        </button>
       </div>
-    </Section>
+    </div>
   );
 }

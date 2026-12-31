@@ -27,9 +27,18 @@ function answer(stored: Record<string, Record<string, FakeRecord[]>>, path: stri
     }));
 }
 
-/** Bảng tính giả, chỉ nhớ giá trị và định dạng số của từng cột. */
+interface FakeSheet {
+  rows: unknown[][];
+  /** Theo cột. */
+  formats: string[];
+  widths: number[];
+  /** 'dòng:cột' → nội dung. */
+  notes: Record<string, string>;
+}
+
+/** Bảng tính giả, chỉ nhớ những gì các bài thử cần xem. */
 function fakeSpreadsheet() {
-  const sheets = new Map<string, { rows: unknown[][]; formats: string[]; cleared: number }>();
+  const sheets = new Map<string, FakeSheet>();
   const open = (name: string) => {
     const sheet = sheets.get(name);
     if (!sheet) return null;
@@ -42,6 +51,10 @@ function fakeSpreadsheet() {
         },
         setNumberFormat(format: string) {
           sheet.formats[column - 1] = format;
+          return proxy;
+        },
+        setNote(note: string) {
+          sheet.notes[`${row}:${column}`] = note;
           return proxy;
         },
       };
@@ -60,10 +73,9 @@ function fakeSpreadsheet() {
             getMaxColumns: () => 26,
             insertRowsAfter: (_after: number, count: number) => (maxRows += count),
             protect: () => range(1, 1),
-            clear: () => {
-              sheet.rows = [];
-              sheet.cleared += 1;
-            },
+            setColumnWidth: (column: number, width: number) => (sheet.widths[column - 1] = width),
+            clear: () => (sheet.rows = []),
+            clearNotes: () => (sheet.notes = {}),
           })[String(key)] ?? (() => undefined),
       },
     );
@@ -74,7 +86,7 @@ function fakeSpreadsheet() {
       getSheetByName: open,
       getNumSheets: () => sheets.size,
       insertSheet(name: string) {
-        sheets.set(name, { rows: [], formats: [], cleared: 0 });
+        sheets.set(name, { rows: [], formats: [], widths: [], notes: {} });
         return open(name);
       },
     },
@@ -203,6 +215,23 @@ describe('ghi vào Google Sheets', () => {
       'App - Thư viện bài tập',
     ]);
     expect(script.reports).toMatchObject([{ fields: { ok: { booleanValue: true } } }]);
+  });
+
+  it('ghi đè lên tab đã có: bỏ dòng cũ, cột đủ rộng, ghi chú không che số liệu', () => {
+    const script = runScript({ shared: SHARED }, 'ghiVaoSheets');
+    script.run();
+    const sheet = script.files.get('file-khach')?.sheets.get('App - Danh sách học viên');
+    if (!sheet) throw new Error('thiếu tab');
+    Object.assign(sheet, { widths: [], notes: { '1:1': 'ghi chú của bản cũ' } });
+    sheet.rows.push(['dòng thừa']);
+    script.run();
+
+    const [titles = [], ...rows] = sheet.rows as string[][];
+    expect(rows).toHaveLength(2);
+    titles.forEach((title, index) =>
+      expect(sheet.widths[index], title).toBeGreaterThan(title.length * 7),
+    );
+    expect(Object.keys(sheet.notes)).toEqual([`1:${titles.length}`]);
   });
 
   it('chưa chọn file thì báo lỗi về ứng dụng và không ghi gì', () => {

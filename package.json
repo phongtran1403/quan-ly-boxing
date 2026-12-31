@@ -1,6 +1,6 @@
 {
   "name": "quan-ly-boxing",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "private": true,
   "type": "module",
   "description": "Ứng dụng quản lý học viên boxing: gói tập, điểm danh, lịch ca, doanh thu và hoa hồng.",

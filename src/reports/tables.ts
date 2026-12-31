@@ -36,12 +36,18 @@ export interface Table {
 
 type CoachName = Pick<Coach, 'id' | 'name'>;
 
-const text = (title: string, width: number): Column => ({ title, width, format: 'text' });
-const long = (title: string, width: number): Column => ({ title, width, format: 'long' });
-const date = (title: string): Column => ({ title, width: 14, format: 'date' });
-const money = (title: string): Column => ({ title, width: 16, format: 'money' });
-const count = (title: string): Column => ({ title, width: 14, format: 'number' });
-const percent = (title: string): Column => ({ title, width: 10, format: 'percent' });
+/** Cột luôn đủ rộng cho tiêu đề in đậm, dù số liệu bên dưới ngắn hơn. */
+const column = (format: ColumnFormat, title: string, width: number): Column => ({
+  title,
+  format,
+  width: Math.max(width, title.length + 2),
+});
+const text = (title: string, width: number) => column('text', title, width);
+const long = (title: string, width: number) => column('long', title, width);
+const date = (title: string) => column('date', title, 12);
+const money = (title: string) => column('money', title, 14);
+const count = (title: string) => column('number', title, 8);
+const percent = (title: string) => column('percent', title, 8);
 
 /** Mười ba cột đầu giữ nguyên như file gốc để có thể dùng tiếp như trước. */
 function memberTable(views: readonly MemberView[]): Table {

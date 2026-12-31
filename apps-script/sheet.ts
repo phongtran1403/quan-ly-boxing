@@ -33,37 +33,39 @@ export function toCellValue(value: string | number | null, { format }: Column): 
 }
 
 /** Chỉ mở tab mang tiền tố riêng; những tab có sẵn trong file không bao giờ bị đụng tới. */
-function openSheet(spreadsheet: Spreadsheet, { name, columns }: Table): Sheet {
+function openSheet(spreadsheet: Spreadsheet, name: string): Sheet {
   const title = SHEET_PREFIX + name;
   const existing = spreadsheet.getSheetByName(title);
   if (existing) return existing;
   const sheet = spreadsheet.insertSheet(title, spreadsheet.getNumSheets());
   sheet.setTabColor(HEADER_COLOR);
   sheet.setFrozenRows(1);
-  columns.forEach(({ width }, index) =>
-    sheet.setColumnWidth(index + 1, width * PIXELS_PER_CHARACTER),
-  );
   sheet.protect().setWarningOnly(true).setDescription('Sổ Boxing ghi lại tab này mỗi đêm');
   return sheet;
 }
 
 /** Ghi lại toàn bộ một tab. */
 export function writeTable(spreadsheet: Spreadsheet, table: Table, note: string): void {
-  const { columns, rows } = table;
-  const sheet = openSheet(spreadsheet, table);
+  const { name, columns, rows } = table;
+  const sheet = openSheet(spreadsheet, name);
   const missingRows = rows.length + 1 - sheet.getMaxRows();
   if (missingRows > 0) sheet.insertRowsAfter(sheet.getMaxRows(), missingRows);
   const missingColumns = columns.length - sheet.getMaxColumns();
   if (missingColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missingColumns);
 
   sheet.clear();
+  sheet.clearNotes();
+  columns.forEach(({ width }, index) =>
+    sheet.setColumnWidth(index + 1, width * PIXELS_PER_CHARACTER),
+  );
   sheet
     .getRange(1, 1, 1, columns.length)
     .setValues([columns.map(({ title }) => title)])
     .setFontWeight('bold')
     .setBackground(HEADER_COLOR)
     .setFontColor(HEADER_TEXT_COLOR);
-  sheet.getRange(1, 1).setNote(note);
+  // Đặt ở ô cuối: mở tab là ô đầu được chọn sẵn, ghi chú ở đó sẽ che mất mấy dòng đầu.
+  sheet.getRange(1, columns.length).setNote(note);
   if (rows.length === 0) return;
 
   // Định dạng phải đặt trước, nếu không số điện thoại sẽ mất số 0 ở đầu.
