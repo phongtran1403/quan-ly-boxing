@@ -5,6 +5,7 @@ import type { Access, Account } from '../domain/access';
 import type { Backend, SheetsReport, User } from './backend';
 import { SyncEngine, type SyncStatus } from './engine';
 import { loadFirebaseConfig, storeFirebaseConfig, type FirebaseConfig } from './firebaseConfig';
+import { keepWatching } from './retry';
 
 export type SyncState =
   /** Chưa bật đồng bộ: dữ liệu chỉ nằm trên máy này. */
@@ -38,8 +39,6 @@ export function describeSyncError(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
   return (code && ERRORS[code]) ?? (error instanceof Error ? error.message : String(error));
 }
-
-const ACCESS_RETRY_MS = 30_000;
 
 /** Vòng đời đồng bộ: nạp Firebase khi cần, theo dõi đăng nhập và quyền, chạy/dừng bộ máy đồng bộ. */
 class SyncSession {
@@ -122,23 +121,14 @@ class SyncSession {
   }
 
   private watchAccess(backend: Backend, user: User): void {
-    let retry: ReturnType<typeof setTimeout>;
-    const stop = backend.watchAccess(
-      user.uid,
-      (access) => {
-        this.adopting = this.adopting
-          .then(() => this.adopt(backend, user, access))
-          .catch((error: unknown) => this.reportError(user, error));
-      },
-      (error) => {
-        this.reportError(user, error);
-        retry = setTimeout(() => this.watchAccess(backend, user), ACCESS_RETRY_MS);
-      },
-    );
-    this.stopWatchingAccess = () => {
-      stop();
-      clearTimeout(retry);
+    const onError = (error: unknown) => this.reportError(user, error);
+    const onAccess = (access: Access | null) => {
+      this.adopting = this.adopting.then(() => this.adopt(backend, user, access)).catch(onError);
     };
+    this.stopWatchingAccess = keepWatching(
+      (onFailure) => backend.watchAccess(user.uid, onAccess, onFailure),
+      onError,
+    );
   }
 
   private report(user: User, status: SyncStatus): void {
@@ -185,8 +175,14 @@ class SyncSession {
     engine.start();
     if (!access.isAdmin) return;
     const onError = (error: unknown) => this.reportError(user, error);
-    this.stopWatchingAccounts = backend.watchAccounts(
-      (accounts) => void db.writeMeta('accounts', accounts),
+    const onAccounts = (accounts: Account[]) => {
+      void db.writeMeta('accounts', accounts);
+      // Lỗi đang hiện có thể là của chính kênh này; bộ máy đồng bộ kiểm tra rồi báo lại.
+      if (this.current.state === 'signed-in' && this.current.status.state === 'error')
+        engine.wake();
+    };
+    this.stopWatchingAccounts = keepWatching(
+      (onFailure) => backend.watchAccounts(onAccounts, onFailure),
       onError,
     );
     if (access.coachId === null)

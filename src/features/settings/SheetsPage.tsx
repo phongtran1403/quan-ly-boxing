@@ -151,8 +151,8 @@ function SetupGuide() {
             , xoá hết chữ có sẵn, bấm Chép mã rồi dán vào.
           </li>
           <li>
-            Vào Cài đặt dự án (bánh răng), bật &quot;Hiện tệp kê khai appsscript.json&quot;. Quay
-            lại trang mã, mở appsscript.json, bấm Chép quyền rồi dán đè lên.
+            Vào Cài đặt dự án (bánh răng), bật &quot;Hiển thị tệp kê khai appsscript.json&quot;.
+            Quay lại trang mã, mở appsscript.json, bấm Chép quyền rồi dán đè lên.
           </li>
           <li>Bấm Lưu, chọn hàm caiDat, bấm Chạy, rồi bấm Cho phép khi Google hỏi.</li>
         </ol>

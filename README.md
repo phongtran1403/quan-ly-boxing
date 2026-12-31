@@ -166,7 +166,7 @@ Firebase gói miễn phí không chạy được việc theo giờ, nên việc 
 
 1. Trong ứng dụng mở **Cài đặt → Google Sheets**, dán liên kết hai file, bấm **Lưu**.
 2. Mở [script.new](https://script.new), xoá hết chữ có sẵn. Trong ứng dụng bấm **Chép mã**, rồi dán vào.
-3. Vào **Cài đặt dự án** (bánh răng), bật **Hiện tệp kê khai "appsscript.json"**. Quay lại trang mã, mở `appsscript.json`, trong ứng dụng bấm **Chép quyền**, rồi dán đè lên.
+3. Vào **Cài đặt dự án** (bánh răng), bật **Hiển thị tệp kê khai "appsscript.json"**. Quay lại trang mã, mở `appsscript.json`, trong ứng dụng bấm **Chép quyền**, rồi dán đè lên.
 4. Bấm **Lưu**, chọn hàm `caiDat`, bấm **Chạy**. Google hỏi quyền thì chọn đúng tài khoản. Màn hình "Google chưa xác minh ứng dụng này" hiện ra vì đoạn mã do chính bạn tạo; bấm **Nâng cao** rồi đi tiếp, bấm **Cho phép**.
 
 Hàm `caiDat` đặt lịch 02:00 (giờ Việt Nam) và ghi thử ngay một lần. Chạy lại bao nhiêu lần cũng chỉ có một lịch.

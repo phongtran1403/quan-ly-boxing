@@ -10,6 +10,7 @@ import {
   type Payroll,
   type TableName,
 } from '../domain/schema';
+import { RETRY_MS } from './retry';
 
 /**
  * Dữ liệu trên máy chủ chia làm hai loại nhánh: phần dùng chung của phòng tập, và sổ hoa hồng
@@ -79,7 +80,6 @@ interface PendingRecord {
 /** Đọc chồng lại một đoạn để không sót bản ghi được ghi gần như đồng thời. Đọc trùng là vô hại. */
 const CURSOR_OVERLAP_MS = 5 * 60_000;
 const PUSH_CONCURRENCY = 10;
-const RETRY_MS = 30_000;
 
 /**
  * Máy chủ khoá số liệu của tháng đã nhận tiền, nên lệnh mở khoá phải tới trước và lệnh khoá

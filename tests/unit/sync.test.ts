@@ -13,6 +13,7 @@ import {
   type SyncStatus,
 } from '../../src/sync/engine';
 import { parseFirebaseConfig } from '../../src/sync/firebaseConfig';
+import { keepWatching, RETRY_MS } from '../../src/sync/retry';
 import { coach, member, revenue } from './builders';
 
 interface Listener {
@@ -342,6 +343,42 @@ describe('nhiều huấn luyện viên', () => {
     await a.repository.reopenMonth('2026-12', FIRST_COACH_ID);
     await vi.waitFor(() => expect(server.records.has('revenues__r1')).toBe(true));
     await synced(b);
+  });
+});
+
+describe('nghe máy chủ liên tục', () => {
+  const setUp = () => {
+    vi.useFakeTimers();
+    const close = vi.fn();
+    const watch = vi.fn<Parameters<typeof keepWatching>[0]>(() => close);
+    const onError = vi.fn();
+    const fail = (error: unknown) => watch.mock.lastCall?.[0](error);
+    return { close, watch, onError, fail, stop: keepWatching(watch, onError) };
+  };
+
+  afterEach(() => vi.useRealTimers());
+
+  it('kênh hỏng thì báo lỗi rồi tự mở kênh mới, hỏng tiếp thì mở tiếp', () => {
+    const { close, watch, onError, fail } = setUp();
+    for (const round of [1, 2]) {
+      fail('từ chối');
+      expect(onError).toHaveBeenCalledTimes(round);
+      expect(watch).toHaveBeenCalledTimes(round);
+      vi.advanceTimersByTime(RETRY_MS);
+      expect(close).toHaveBeenCalledTimes(round);
+      expect(watch).toHaveBeenCalledTimes(round + 1);
+    }
+  });
+
+  it('đã dừng thì đóng kênh, không mở lại và không báo lỗi muộn', () => {
+    const { close, watch, onError, fail, stop } = setUp();
+    fail('mất kết nối');
+    stop();
+    fail('lỗi đến muộn');
+    vi.advanceTimersByTime(RETRY_MS * 2);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(watch).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 });
 
