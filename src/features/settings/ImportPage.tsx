@@ -2,14 +2,18 @@ import { FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { repository } from '../../data';
-import { summarizeMonth } from '../../domain/commission';
+import { groupBy } from '../../domain/collections';
+import { assignSettlement, summarizeMonth } from '../../domain/commission';
 import { formatMonth, today } from '../../domain/dates';
 import { formatMoney } from '../../domain/money';
 import { EXERCISE_KINDS, formatWeek, groupByWeek } from '../../domain/training';
 import type { TrainingData } from '../../excel/parseTraining';
 import type { ImportData } from '../../excel/parseWorkbook';
+import { SHEET_PREFIX } from '../../reports/tables';
 import { useFeedback } from '../../ui/Feedback';
 import { Page, Section } from '../../ui/Page';
+import { useAppData } from '../AppData';
+import { CoachField } from '../CoachField';
 
 /** Một file có thể là sổ khách hàng, file giáo án, hoặc gồm cả hai. */
 interface FileContent {
@@ -20,9 +24,11 @@ interface FileContent {
 const XLSX_TYPES = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export function ImportPage() {
+  const { coaches } = useAppData();
   const { toast } = useFeedback();
   const [, navigate] = useLocation();
   const [data, setData] = useState<FileContent | null>(null);
+  const [coachId, setCoachId] = useState(coaches[0]?.id ?? '');
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -36,7 +42,10 @@ export function ImportPage() {
         import('../../excel/parseWorkbook'),
         import('../../excel/parseTraining'),
       ]);
-      const sheets = readXlsx(new Uint8Array(await file.arrayBuffer()));
+      // File tải từ Google Sheets có thêm các tab do chính ứng dụng ghi vào.
+      const sheets = readXlsx(new Uint8Array(await file.arrayBuffer())).filter(
+        (sheet) => !sheet.name.startsWith(SHEET_PREFIX),
+      );
       const customers = parseWorkbook(sheets);
       const training = parseTraining(sheets, today());
       if (customers || training) setData({ customers, training });
@@ -54,7 +63,7 @@ export function ImportPage() {
   const save = async ({ customers, training }: FileContent) => {
     setIsBusy(true);
     const results = [
-      customers && (await repository.importData(customers)),
+      customers && (await repository.importData(customers, coachId)),
       training && (await repository.importTraining(training)),
     ].filter((result) => result !== null);
     const added = results.reduce((sum, result) => sum + result.added, 0);
@@ -66,7 +75,7 @@ export function ImportPage() {
   };
 
   return (
-    <Page title="Nhập từ Excel" backTo="/settings">
+    <Page title="Nhập từ Excel" backTo="/settings/data">
       <p className="lead">
         Chọn sổ khách hàng (có cột "Tên khách hàng") hoặc file giáo án và bài tập, dạng .xlsx. File
         Excel chỉ được đọc trên máy này. Nếu đã bật đồng bộ, dữ liệu nhập vào sẽ lên Firebase của
@@ -93,7 +102,16 @@ export function ImportPage() {
       )}
       {data && (
         <>
-          {data.customers && <CustomersPreview data={data.customers} />}
+          {data.customers && (
+            <>
+              <CustomersPreview data={data.customers} />
+              <CoachField
+                label="Hoa hồng trong file là của"
+                value={coachId}
+                onChange={setCoachId}
+              />
+            </>
+          )}
           {data.training && <TrainingPreview data={data.training} />}
           <Warnings
             items={[...(data.customers?.warnings ?? []), ...(data.training?.warnings ?? [])]}
@@ -137,22 +155,19 @@ function CustomersPreview({ data }: { data: ImportData }) {
         </dl>
       </Section>
 
-      {data.payrolls.length > 0 && (
+      {data.settlements.length > 0 && (
         <Section title="Hoa hồng được nhận" aside="Đối chiếu với file">
           <dl className="facts">
-            {data.payrolls.map((payroll) => (
-              <div key={payroll.id}>
-                <dt>{formatMonth(payroll.id)}</dt>
-                <dd>
-                  {formatMoney(
-                    summarizeMonth(
-                      data.revenues.filter((row) => row.month === payroll.id),
-                      payroll,
-                    ).net,
-                  )}
-                </dd>
-              </div>
-            ))}
+            {data.settlements.map((settlement) => {
+              const { payroll, adjustments } = assignSettlement(settlement, '');
+              const rows = data.revenues.filter((row) => row.month === settlement.month);
+              return (
+                <div key={settlement.month}>
+                  <dt>{formatMonth(settlement.month)}</dt>
+                  <dd>{formatMoney(summarizeMonth(rows, payroll, adjustments).net)}</dd>
+                </div>
+              );
+            })}
           </dl>
         </Section>
       )}
@@ -185,7 +200,7 @@ function TrainingPreview({ data }: { data: TrainingData }) {
             </div>
           </>
         )}
-        {[...Map.groupBy(data.exercises, (item) => item.kind)].map(([kind, items]) => (
+        {[...groupBy(data.exercises, (item) => item.kind)].map(([kind, items]) => (
           <div key={kind}>
             <dt>{EXERCISE_KINDS[kind]}</dt>
             <dd>{items.length}</dd>

@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'dev-dist', 'playwright-report', 'test-results'] },
+  { ignores: ['dist', 'dist-emulator', 'dev-dist', 'playwright-report', 'test-results'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
@@ -23,11 +23,21 @@ export default tseslint.config(
   },
   {
     // Nghiệp vụ phải thuần: không phụ thuộc giao diện, lưu trữ hay mạng.
-    files: ['src/domain/**/*.ts'],
+    files: ['src/domain/**/*.ts', 'src/reports/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: ['react*', 'dexie*', 'firebase*', '../data/*', '../ui/*', '../sync/*'] },
+        {
+          patterns: [
+            'react*',
+            'dexie*',
+            'firebase*',
+            '../data/*',
+            '../ui/*',
+            '../sync/*',
+            '../features/*',
+          ],
+        },
       ],
     },
   },

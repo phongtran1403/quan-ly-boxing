@@ -1,6 +1,7 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
+import { groupBy } from '../../domain/collections';
 import type { Exercise } from '../../domain/schema';
 import { EXERCISE_KINDS, LEVELS, matchesExercise, type ExerciseKind } from '../../domain/training';
 import { Chips } from '../../ui/fields';
@@ -13,7 +14,7 @@ const ALL = '';
 
 /** Loại đang xem nằm trên đường dẫn để quay lại từ một bài vẫn đúng chỗ. */
 export function LibraryPage({ kind: requested }: { kind?: string }) {
-  const { exercises } = useAppData();
+  const { exercises, allows } = useAppData();
   const [, navigate] = useLocation();
   const [query, setQuery] = useState('');
   const isSearching = query.trim() !== '';
@@ -24,9 +25,11 @@ export function LibraryPage({ kind: requested }: { kind?: string }) {
     <Page
       title="Bài tập"
       actions={
-        <Link href={`/training/exercises/new/${kind}`} className="button on-dark">
-          <Plus aria-hidden /> Thêm
-        </Link>
+        allows('lessons') && (
+          <Link href={`/training/exercises/new/${kind}`} className="button on-dark">
+            <Plus aria-hidden /> Thêm
+          </Link>
+        )
       }
     >
       <TrainingTabs current="/training/library" />
@@ -101,7 +104,7 @@ function Groups({
   groupOf(item: Exercise): string;
 }) {
   if (items.length === 0) return <p className="empty-line">Không có bài nào khớp.</p>;
-  return [...Map.groupBy(items, groupOf)].map(([group, members]) => (
+  return [...groupBy(items, groupOf)].map(([group, members]) => (
     <Section key={group} title={group} aside={`${members.length} mục`}>
       <ul className="list">
         {members.map((exercise) => (

@@ -1,3 +1,4 @@
+import { groupBy } from './collections';
 import {
   addDays,
   formatDayMonth,
@@ -82,7 +83,7 @@ export function daysOfFocus(focus: string, weekFocus: WeekFocus): string {
 export function groupByWeek<T extends TrainingWeek & { order: number }>(
   lessons: readonly T[],
 ): (TrainingWeek & { lessons: T[] })[] {
-  const weeks = Map.groupBy(lessons, ({ month, week }) => `${month}_${week}`);
+  const weeks = groupBy(lessons, ({ month, week }) => `${month}_${week}`);
   return [...weeks.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
     .flatMap(([, items]) => {

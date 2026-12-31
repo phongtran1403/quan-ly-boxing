@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Redirect } from 'wouter';
 import { repository } from '../../data';
 import { newId } from '../../data/repository';
-import { commissionOf } from '../../domain/commission';
+import { commissionOf, isMonthLocked, suggestedRate } from '../../domain/commission';
 import { formatMonth, type MonthKey } from '../../domain/dates';
 import { formatMoney } from '../../domain/money';
 import type { Draft, Revenue } from '../../domain/schema';
@@ -11,17 +11,20 @@ import { Field, MoneyField, NumberField, TextField, Toggle } from '../../ui/fiel
 import { useGoBack } from '../../ui/navigation';
 import { Page } from '../../ui/Page';
 import { useAppData } from '../AppData';
+import { CoachField } from '../CoachField';
+import { useAction } from '../useAction';
 
-export function NewRevenuePage({ month }: { month: MonthKey }) {
-  const { settings } = useAppData();
+export function NewRevenuePage({ coachId, month }: { coachId: string; month: MonthKey }) {
+  const { settings, books } = useAppData();
   const [initial] = useState<Draft<Revenue>>(() => ({
     id: newId(),
+    coachId,
     month,
     payer: '',
     memberId: null,
     packageId: null,
     amount: 0,
-    rate: settings.defaultRate,
+    rate: suggestedRate(books.revenues, coachId, settings.defaultRate),
     note: '',
     order: 0,
   }));
@@ -29,13 +32,19 @@ export function NewRevenuePage({ month }: { month: MonthKey }) {
 }
 
 export function EditRevenuePage({ id }: { id: string }) {
-  const row = useAppData().revenues.find((item) => item.id === id);
-  return row ? <RevenueForm initial={row} /> : <Redirect to="/income" replace />;
+  const { books } = useAppData();
+  const row = books.revenues.find((item) => item.id === id);
+  return row && !isMonthLocked(books.payrolls, row.month, row.coachId) ? (
+    <RevenueForm initial={row} />
+  ) : (
+    <Redirect to="/income" replace />
+  );
 }
 
 function RevenueForm({ initial, isNew = false }: { initial: Draft<Revenue>; isNew?: boolean }) {
   const { views } = useAppData();
   const { toast, confirm } = useFeedback();
+  const { run, isBusy } = useAction();
   const goBack = useGoBack('/income');
   const [draft, setDraft] = useState(initial);
   const [amount, setAmount] = useState<number | null>(
@@ -54,13 +63,10 @@ function RevenueForm({ initial, isNew = false }: { initial: Draft<Revenue>; isNe
     event.preventDefault();
     const payer = draft.payer.trim();
     if (!payer) return;
-    const order =
-      isNew || draft.month !== initial.month
-        ? await repository.nextRevenueOrder(draft.month)
-        : draft.order;
-    await repository.save('revenues', { ...draft, payer, amount: signed, order });
-    toast('Đã lưu khoản thu.');
-    goBack();
+    if (await run(() => repository.saveRevenue({ ...draft, payer, amount: signed }))) {
+      toast('Đã lưu khoản thu.');
+      goBack();
+    }
   };
 
   const remove = async () => {
@@ -70,10 +76,10 @@ function RevenueForm({ initial, isNew = false }: { initial: Draft<Revenue>; isNe
       action: 'Xoá khoản thu',
       danger: true,
     });
-    if (!accepted) return;
-    await repository.remove('revenues', [initial.id]);
-    toast('Đã xoá khoản thu.');
-    goBack();
+    if (accepted && (await run(() => repository.removeRevenue(initial.id)))) {
+      toast('Đã xoá khoản thu.');
+      goBack();
+    }
   };
 
   return (
@@ -83,6 +89,7 @@ function RevenueForm({ initial, isNew = false }: { initial: Draft<Revenue>; isNe
       backTo="/income"
     >
       <form className="form" onSubmit={(event) => void submit(event)}>
+        <CoachField value={draft.coachId} onChange={(coachId) => set({ coachId })} />
         <Field label="Học viên">
           {(id) => (
             <select
@@ -134,7 +141,7 @@ function RevenueForm({ initial, isNew = false }: { initial: Draft<Revenue>; isNe
           )}
         </Field>
         <TextField label="Ghi chú" value={draft.note} onChange={(note) => set({ note })} />
-        <button type="submit" className="button primary">
+        <button type="submit" className="button primary" disabled={isBusy}>
           Lưu khoản thu
         </button>
         {!isNew && (

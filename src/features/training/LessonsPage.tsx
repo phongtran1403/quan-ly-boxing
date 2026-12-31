@@ -25,7 +25,7 @@ import { TrainingEmpty, TrainingTabs } from './TrainingTabs';
 const ALL = '';
 
 export function LessonsPage() {
-  const { lessons, settings, today } = useAppData();
+  const { lessons, settings, today, allows } = useAppData();
   const [query, setQuery] = useState('');
   const [focus, setFocus] = useState(ALL);
 
@@ -46,9 +46,11 @@ export function LessonsPage() {
     <Page
       title="Giáo án"
       actions={
-        <Link href="/training/new" className="button on-dark">
-          <Plus aria-hidden /> Soạn
-        </Link>
+        allows('lessons') && (
+          <Link href="/training/new" className="button on-dark">
+            <Plus aria-hidden /> Soạn
+          </Link>
+        )
       }
     >
       <TrainingTabs current="/training" />
@@ -99,7 +101,7 @@ export function LessonsPage() {
 
 /** Tuần đang dạy: đủ các nội dung trong tuần, kể cả nội dung chưa soạn. */
 function ThisWeek() {
-  const { lessons, settings, today } = useAppData();
+  const { lessons, settings, today, allows } = useAppData();
   const { weekFocus } = settings;
   const week = trainingWeekOf(today);
   const start = weekStart(week);
@@ -114,6 +116,15 @@ function ThisWeek() {
         {focusesOf(weekFocus).map((focus) => {
           const lesson = lessons.find((item) => item.id === lessonId(week, focus));
           if (lesson) return <LessonRow key={focus} lesson={lesson} />;
+          if (!allows('lessons'))
+            return (
+              <li key={focus} className="row">
+                <div className="row-main">
+                  <span className="member-name">{focus}</span>
+                  <span className="row-detail">Chưa soạn</span>
+                </div>
+              </li>
+            );
           const date = WEEKDAYS.map((_, index) => addDays(start, index)).find(
             (day) => focusKey(focusOn(day, weekFocus)) === focusKey(focus),
           );

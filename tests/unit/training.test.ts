@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, type Exercise, type Lesson } from '../../src/domain/schema';
+import { DEFAULT_SETTINGS } from '../../src/domain/defaults';
+import type { Lesson } from '../../src/domain/schema';
 import {
   daysOfFocus,
   exerciseAsLines,
@@ -19,28 +20,12 @@ import {
   weekStart,
 } from '../../src/domain/training';
 import { parseTraining } from '../../src/excel/parseTraining';
-import { sheet } from './builders';
+import { exercise, lesson as buildLesson, sheet } from './builders';
 
-const meta = { updatedAt: 1, deleted: 0, dirty: 0 } as const;
 const { weekFocus } = DEFAULT_SETTINGS;
 
 function lesson(month: string, week: number, focus: string, order = 0): Lesson {
-  return { ...meta, id: lessonId({ month, week }, focus), month, week, focus, order, content: 'x' };
-}
-
-function exercise(patch: Partial<Exercise> = {}): Exercise {
-  return {
-    ...meta,
-    id: 'x1',
-    kind: 'pair',
-    title: 'Đánh rồi né',
-    group: 'Phản xạ',
-    equipment: '',
-    level: 'easy',
-    description: '',
-    order: 0,
-    ...patch,
-  };
+  return buildLesson({ id: lessonId({ month, week }, focus), month, week, focus, order });
 }
 
 describe('tuần dạy', () => {

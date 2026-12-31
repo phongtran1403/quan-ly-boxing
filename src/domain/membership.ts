@@ -1,3 +1,4 @@
+import { groupBy } from './collections';
 import { addMonths, daysBetween, daysUntilBirthday, weekdayOf, type ISODate } from './dates';
 import type { Attendance, Member, Package, Settings, Shift } from './schema';
 import { shiftFor } from './schedule';
@@ -9,6 +10,8 @@ export interface MemberView {
   /** Mọi lần đóng tiền, mới nhất trước. */
   packages: Package[];
   current: Package | null;
+  /** Những ngày đã tích vào gói hiện tại, cũ trước. */
+  stamps: ISODate[];
   usedSessions: number;
   sessionsLeft: number | null;
   daysLeft: number | null;
@@ -23,13 +26,15 @@ function comparePackages(a: Package, b: Package): number {
   );
 }
 
-/**
- * Buổi đã tập của gói = buổi đã có từ trước + số lần điểm danh kể từ ngày đóng tiền
- * cho tới trước lần đóng tiền kế tiếp.
- */
-function countUsed(current: Package, attendedDates: readonly ISODate[]): number {
+/** Mọi lần điểm danh kể từ ngày đóng tiền đều tính vào gói hiện tại. */
+function stampsOf(current: Package, attendedDates: readonly ISODate[]): ISODate[] {
   const from = current.paidOn ?? '';
-  return current.usedBefore + attendedDates.filter((date) => date >= from).length;
+  return attendedDates.filter((date) => date >= from).sort();
+}
+
+/** Vé tích: gói tính theo số buổi, đi ngày nào HLV tích ngày đó. */
+export function hasTicket(view: Pick<MemberView, 'current'>): boolean {
+  return view.current?.totalSessions != null;
 }
 
 export function buildMemberView(
@@ -41,7 +46,9 @@ export function buildMemberView(
 ): MemberView {
   const packages = [...memberPackages].sort(comparePackages);
   const current = packages[0] ?? null;
-  const usedSessions = current ? countUsed(current, attendedDates) : 0;
+  const stamps = current ? stampsOf(current, attendedDates) : [];
+  // Buổi đã tập = buổi có từ trước khi dùng ứng dụng + số ngày đã tích.
+  const usedSessions = (current?.usedBefore ?? 0) + stamps.length;
   const sessionsLeft = current?.totalSessions != null ? current.totalSessions - usedSessions : null;
   const daysLeft = current?.endOn ? daysBetween(today, current.endOn) : null;
 
@@ -56,7 +63,7 @@ export function buildMemberView(
     status = 'expiring';
   else status = 'active';
 
-  return { member, packages, current, usedSessions, sessionsLeft, daysLeft, status };
+  return { member, packages, current, stamps, usedSessions, sessionsLeft, daysLeft, status };
 }
 
 export function buildMemberViews(
@@ -66,8 +73,8 @@ export function buildMemberViews(
   today: ISODate,
   settings: Pick<Settings, 'warnDays' | 'warnSessions'>,
 ): MemberView[] {
-  const packagesByMember = Map.groupBy(packages, (item) => item.memberId);
-  const attendanceByMember = Map.groupBy(attendance, (item) => item.memberId);
+  const packagesByMember = groupBy(packages, (item) => item.memberId);
+  const attendanceByMember = groupBy(attendance, (item) => item.memberId);
   return members.map((member) =>
     buildMemberView(
       member,
@@ -143,7 +150,10 @@ export interface RosterGroup {
   entries: RosterEntry[];
 }
 
-/** Danh sách tập của một ngày, chia theo ca; người tập bù/ngoài lịch nằm ở nhóm cuối. */
+/**
+ * Danh sách tập của một ngày, chia theo ca. Người còn vé tích có thể đến bất cứ hôm nào nên
+ * ngày nào cũng có mặt trong danh sách; người tập bù/ngoài lịch nằm ở nhóm cuối.
+ */
 export function buildRoster(
   views: readonly MemberView[],
   attendance: readonly Attendance[],
@@ -159,6 +169,7 @@ export function buildRoster(
   for (const shift of orderedShifts)
     groups.set(shift.id, { shift, title: shift.name, entries: [] });
   const other: RosterGroup = { shift: null, title: 'Giờ khác', entries: [] };
+  const tickets: RosterGroup = { shift: null, title: 'Vé tích', entries: [] };
   const extra: RosterGroup = { shift: null, title: 'Tập ngoài lịch', entries: [] };
 
   for (const view of views) {
@@ -168,10 +179,12 @@ export function buildRoster(
       const shift = shiftFor(time, shifts);
       const group = (shift && groups.get(shift.id)) ?? other;
       group.entries.push({ view, time, present: isPresent });
-    } else if (isPresent) extra.entries.push({ view, time: null, present: true });
+    } else if (hasTicket(view) && (view.status === 'active' || view.status === 'expiring'))
+      tickets.entries.push({ view, time: null, present: isPresent });
+    else if (isPresent) extra.entries.push({ view, time: null, present: true });
   }
 
-  return [...groups.values(), other, extra]
+  return [...groups.values(), other, tickets, extra]
     .filter((group) => group.entries.length > 0)
     .map((group) => ({
       ...group,

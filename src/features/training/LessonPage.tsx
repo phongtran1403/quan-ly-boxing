@@ -6,7 +6,7 @@ import { useAppData } from '../AppData';
 import { LessonText } from './LessonText';
 
 export function LessonPage({ id }: { id: string }) {
-  const { lessons, exercises } = useAppData();
+  const { lessons, exercises, allows } = useAppData();
   const lesson = lessons.find((item) => item.id === id);
   if (!lesson) return <Redirect to="/training" replace />;
   const techniques = mentionsTechnique(lesson.content)
@@ -23,13 +23,15 @@ export function LessonPage({ id }: { id: string }) {
       }
       backTo="/training"
       actions={
-        <Link
-          href={`/training/lessons/${id}/edit`}
-          className="icon-button on-dark"
-          aria-label="Sửa giáo án"
-        >
-          <Pencil aria-hidden />
-        </Link>
+        allows('lessons') && (
+          <Link
+            href={`/training/lessons/${id}/edit`}
+            className="icon-button on-dark"
+            aria-label="Sửa giáo án"
+          >
+            <Pencil aria-hidden />
+          </Link>
+        )
       }
     >
       {techniques.length > 0 && (
@@ -46,9 +48,11 @@ export function LessonPage({ id }: { id: string }) {
         </details>
       )}
       <LessonText content={lesson.content} />
-      <Link href={`/training/lessons/${id}/copy`} className="button">
-        <Copy aria-hidden /> Dùng lại cho tuần khác
-      </Link>
+      {allows('lessons') && (
+        <Link href={`/training/lessons/${id}/copy`} className="button">
+          <Copy aria-hidden /> Dùng lại cho tuần khác
+        </Link>
+      )}
     </Page>
   );
 }

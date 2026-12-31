@@ -1,7 +1,9 @@
+import { groupBy } from '../domain/collections';
+import type { Settlement } from '../domain/commission';
 import { monthOf, type ISODate, type MonthKey, type Weekday } from '../domain/dates';
 import { formatMoney, parseMoney } from '../domain/money';
 import { formatSchedule, parseSchedule, scheduledDays } from '../domain/schedule';
-import type { Draft, Member, Package, Payroll, Revenue, Shift } from '../domain/schema';
+import type { Draft, Member, Package, Revenue, Shift } from '../domain/schema';
 import { nameKey, normalizePhone, searchable } from '../domain/text';
 import { number, stableId, text, type Row } from './cells';
 import { serialToISO, type Cell, type Sheet } from './readXlsx';
@@ -9,8 +11,9 @@ import { serialToISO, type Cell, type Sheet } from './readXlsx';
 export interface ImportData {
   members: Draft<Member>[];
   packages: Draft<Package>[];
-  revenues: Draft<Revenue>[];
-  payrolls: Draft<Payroll>[];
+  /** File chỉ có một HLV; người nhập chọn HLV lúc đưa vào sổ. */
+  revenues: Omit<Draft<Revenue>, 'coachId'>[];
+  settlements: Settlement[];
   shifts: Shift[];
   /** Chỗ dữ liệu trong file mâu thuẫn hoặc không đọc được, để người dùng tự kiểm tra. */
   warnings: string[];
@@ -142,6 +145,7 @@ function parseMembers(sheet: Sheet, columns: Map<MemberColumn, number>, output: 
       amount,
       discount: Math.min(1, Math.max(0, number(at('discount')) ?? 0)),
       note: text(at('note')),
+      extensions: [],
     });
   }
 }
@@ -219,12 +223,12 @@ function parseCommissions(sheet: Sheet, latestMonth: MonthKey, output: ImportDat
         `Hoa hồng T${value}: tổng trong file là ${formatMoney(stated)}, cộng các dòng được ${formatMoney(total)}.`,
       );
 
-    output.payrolls.push({ id: month, ...parseSettlement(footer) });
+    output.settlements.push({ month, ...parseSettlement(footer) });
   });
 }
 
 /** Phần dưới dòng tổng: hệ số ngày công, các khoản cộng/trừ gõ tay và dấu "Đã tt". */
-function parseSettlement(footer: Row[]): Omit<Draft<Payroll>, 'id'> {
+function parseSettlement(footer: Row[]): Omit<Settlement, 'month'> {
   const cells = footer.flatMap((row) =>
     row.map((cell, column) => ({ cell, right: row[column + 1] })),
   );
@@ -261,7 +265,7 @@ function parseShift(sheet: Sheet, output: ImportData): void {
   });
 
   // Lịch chính lấy từ danh sách học viên; bảng ca chỉ dùng để đối chiếu.
-  const byName = Map.groupBy(output.members, (member) => nameKey(member.name));
+  const byName = groupBy(output.members, (member) => nameKey(member.name));
   for (const row of sheet.rows.slice(2)) {
     const student = text(row[0]);
     if (!student) continue;
@@ -289,8 +293,8 @@ function parseShift(sheet: Sheet, output: ImportData): void {
 
 /** Nối doanh thu với học viên theo tên; trùng tên thì chọn người đóng tiền đúng tháng đó. */
 function linkRevenues(output: ImportData): void {
-  const byName = Map.groupBy(output.members, (member) => nameKey(member.name));
-  const packagesByMember = Map.groupBy(output.packages, (item) => item.memberId);
+  const byName = groupBy(output.members, (member) => nameKey(member.name));
+  const packagesByMember = groupBy(output.packages, (item) => item.memberId);
   const usedPackages = new Set<string>();
 
   for (const revenue of output.revenues) {
@@ -330,7 +334,7 @@ export function parseWorkbook(sheets: readonly Sheet[]): ImportData | null {
     members: [],
     packages: [],
     revenues: [],
-    payrolls: [],
+    settlements: [],
     shifts: [],
     warnings: [],
   };

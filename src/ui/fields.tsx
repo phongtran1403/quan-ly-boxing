@@ -191,11 +191,13 @@ export function Toggle({
   hint,
   checked,
   onChange,
+  disabled = false,
 }: {
   label: string;
   hint?: ReactNode;
   checked: boolean;
   onChange(checked: boolean): void;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -208,6 +210,7 @@ export function Toggle({
         id={id}
         type="checkbox"
         role="switch"
+        disabled={disabled}
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />

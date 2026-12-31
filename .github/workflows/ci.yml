@@ -2,8 +2,6 @@ name: Kiểm tra và xuất bản
 
 on:
   push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -11,7 +9,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Bản đang xuất bản dở thì để chạy xong.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   check:
@@ -35,7 +34,7 @@ jobs:
       - run: npm run test:e2e
 
   sync:
-    name: Đồng bộ với Firebase giả lập
+    name: Tài khoản và đồng bộ với Firebase giả lập
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -48,7 +47,7 @@ jobs:
 
   deploy:
     name: Xuất bản lên GitHub Pages
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     needs: [check, e2e, sync]
     runs-on: ubuntu-latest
     permissions:

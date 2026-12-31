@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { CalendarPlus, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { needsRenewal, type MemberView } from '../../domain/membership';
@@ -19,7 +19,7 @@ function matches(view: MemberView, query: string): boolean {
 }
 
 export function MembersPage() {
-  const { views } = useAppData();
+  const { views, allows } = useAppData();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('current');
 
@@ -35,9 +35,11 @@ export function MembersPage() {
     <Page
       title="Học viên"
       actions={
-        <Link href="/members/new" className="button on-dark">
-          <Plus aria-hidden /> Thêm
-        </Link>
+        allows('members') && (
+          <Link href="/members/new" className="button on-dark">
+            <Plus aria-hidden /> Thêm
+          </Link>
+        )
       }
     >
       <input
@@ -49,17 +51,24 @@ export function MembersPage() {
         onChange={(event) => setQuery(event.target.value)}
       />
       {!query.trim() && (
-        <Chips<Filter>
-          even
-          label="Lọc học viên"
-          options={[
-            { value: 'current', label: `Đang tập ${groups.current.length}` },
-            { value: 'renewal', label: `Cần đóng tiền ${groups.renewal.length}` },
-            { value: 'archived', label: `Đã nghỉ ${groups.archived.length}` },
-          ]}
-          selected={[filter]}
-          onSelect={setFilter}
-        />
+        <>
+          <Chips<Filter>
+            even
+            label="Lọc học viên"
+            options={[
+              { value: 'current', label: `Đang tập ${groups.current.length}` },
+              { value: 'renewal', label: `Cần đóng ${groups.renewal.length}` },
+              { value: 'archived', label: `Đã nghỉ ${groups.archived.length}` },
+            ]}
+            selected={[filter]}
+            onSelect={setFilter}
+          />
+          {filter === 'current' && allows('extend') && (
+            <Link href="/members/extend" className="button">
+              <CalendarPlus aria-hidden /> Cộng ngày hàng loạt
+            </Link>
+          )}
+        </>
       )}
       {shown.length === 0 ? (
         <p className="empty-line">

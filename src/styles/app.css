@@ -1,28 +1,36 @@
 /*
-  Bảng màu lấy từ võ đài: mặt sàn vải bạt xám xanh, góc đỏ và góc xanh.
-  Xanh = hành động. Đỏ = tiền cần thu, hết hạn, xoá. Vàng = sắp hết hạn. Lá = đã xong.
+  Áp phích boxing cổ điển: giấy kem, mực đen, da đỏ, chữ gỗ, ba sợi dây đài.
+  Nút nền đỏ = việc chính của màn hình. Chữ đỏ = tiền cần thu, hết hạn, xoá.
+  Vàng đồng = sắp hết hạn, chờ duyệt. Lá = đã xong. Xanh góc đài = liên kết.
 */
 :root {
-  --canvas: #e9edf4;
-  --surface: #ffffff;
-  --sunken: #dfe5ef;
-  --ink: #0e1a33;
-  --ink-soft: #505d77;
-  --line: #d3dae7;
-  --corner: #0e1a33;
-  --on-corner: #f4f7fd;
-  --blue: #1b4bd1;
-  --on-blue: #ffffff;
-  --red: #bd1b2b;
-  --red-soft: #fbe6e8;
-  --amber: #8a5000;
-  --amber-soft: #fdeed2;
-  --green: #0b6b43;
-  --green-soft: #dcf2e7;
+  --paper: #f3e9d6;
+  --card: #fcf7ec;
+  --sunken: #e9dcc3;
+  --ink: #1d1613;
+  --ink-soft: #655649;
+  --line: #d9c9ac;
+  --edge: #1d1613;
+  --leather: #1d1613;
+  --on-leather: #f6ecd9;
+  --on-leather-soft: #c3b096;
+  --red: #a3201d;
+  --red-fill: #a3201d;
+  --on-red: #fdf5e6;
+  --red-soft: #f6dcd2;
+  --amber: #7a4f00;
+  --amber-soft: #f7e4b5;
+  --green: #35602f;
+  --green-soft: #dfe7c8;
+  --navy: #1f3f74;
+  --brass: #d3a43f;
+  --rope-red: #c93a30;
+  --rope-blue: #5b86c4;
 
   --font: 'Be Vietnam Pro', system-ui, sans-serif;
   --font-display: 'Barlow Condensed', 'Be Vietnam Pro', system-ui, sans-serif;
-  --radius: 10px;
+  --font-poster: 'Alfa Slab One', 'Barlow Condensed', serif;
+  --radius: 4px;
   --gap: 16px;
   --tap: 48px;
   --tabbar: 60px;
@@ -32,24 +40,27 @@
   color-scheme: light dark;
 }
 
+/* Buổi tối: da thuộc sẫm, chữ kem */
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #0b1322;
-    --surface: #152036;
-    --sunken: #0b1322;
-    --ink: #e8eefb;
-    --ink-soft: #a3b0ca;
-    --line: #2a3854;
-    --corner: #070d19;
-    --on-corner: #f4f7fd;
-    --blue: #86a8ff;
-    --on-blue: #0b1322;
-    --red: #ff8a93;
-    --red-soft: #3d1a24;
-    --amber: #f5bd62;
-    --amber-soft: #392a12;
-    --green: #6fd3a5;
-    --green-soft: #12352a;
+    --paper: #17110e;
+    --card: #241b16;
+    --sunken: #110c0a;
+    --ink: #f3e8d4;
+    --ink-soft: #bda98f;
+    --line: #45372c;
+    --edge: #6b5645;
+    --leather: #0c0807;
+    --on-leather: #f3e8d4;
+    --on-leather-soft: #a8947b;
+    --red: #ff9486;
+    --red-fill: #ab2822;
+    --red-soft: #46201a;
+    --amber: #efbf62;
+    --amber-soft: #3d2d12;
+    --green: #a5cc8c;
+    --green-soft: #28361f;
+    --navy: #9dbdec;
   }
 }
 
@@ -66,7 +77,7 @@ html {
 
 body {
   margin: 0;
-  background: var(--canvas);
+  background: var(--paper);
   color: var(--ink);
   font: 400 1rem/1.5 var(--font);
   overscroll-behavior-y: none;
@@ -108,7 +119,7 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--navy);
   outline-offset: 2px;
 }
 
@@ -116,6 +127,15 @@ svg.lucide {
   inline-size: 1.25em;
   block-size: 1.25em;
   flex: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .loading {
@@ -130,25 +150,29 @@ svg.lucide {
   position: sticky;
   inset-block-start: 0;
   z-index: 10;
-  padding: calc(var(--safe-top) + 10px) var(--gap) 0;
-  background: var(--corner);
-  color: var(--on-corner);
+  padding: calc(var(--safe-top) + 8px) var(--gap) 0;
+  background: var(--leather);
+  color: var(--on-leather);
 }
 
 /* Ba sợi dây đài */
-.topbar::after {
+.topbar::after,
+.ropes {
   content: '';
   display: block;
-  block-size: 12px;
-  margin: 10px calc(var(--gap) * -1) 0;
+  block-size: 15px;
   background: linear-gradient(
     to bottom,
-    #d8283a 0 2px,
-    transparent 2px 5px,
-    #f4f7fd 5px 7px,
-    transparent 7px 10px,
-    #3f73ff 10px 12px
+    var(--rope-red) 0 3px,
+    transparent 3px 6px,
+    var(--on-leather) 6px 9px,
+    transparent 9px 12px,
+    var(--rope-blue) 12px 15px
   );
+}
+
+.topbar::after {
+  margin: 8px calc(var(--gap) * -1) 0;
 }
 
 .topbar-row {
@@ -166,14 +190,14 @@ svg.lucide {
 }
 
 .topbar h1 {
-  font: 600 1.75rem/1.15 var(--font-display);
+  font: 400 1.5rem/1.25 var(--font-poster);
   overflow-wrap: anywhere;
 }
 
 .topbar-subtitle {
   font-size: 0.875rem;
   line-height: 1.35;
-  opacity: 0.82;
+  color: var(--on-leather-soft);
 }
 
 .topbar-actions {
@@ -185,7 +209,7 @@ svg.lucide {
 .content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
+  gap: 20px;
   max-inline-size: 720px;
   margin-inline: auto;
   padding: var(--gap) var(--gap) calc(var(--safe-bottom) + 32px);
@@ -202,11 +226,11 @@ svg.lucide {
   display: flex;
   justify-content: center;
   padding-block-end: var(--safe-bottom);
-  background: var(--surface);
-  border-block-start: 1px solid var(--line);
+  background: var(--leather);
 }
 
 .tabbar a {
+  position: relative;
   flex: 1;
   max-inline-size: 144px;
   display: grid;
@@ -215,14 +239,32 @@ svg.lucide {
   gap: 2px;
   block-size: var(--tabbar);
   font-size: 0.75rem;
-  color: var(--ink-soft);
+  color: var(--on-leather-soft);
   white-space: nowrap;
 }
 
 .tabbar a[aria-current] {
-  color: var(--blue);
+  background: var(--red-fill);
+  color: var(--on-red);
   font-weight: 600;
-  background: linear-gradient(var(--blue) 0 0) top / 100% 3px no-repeat;
+}
+
+.tabbar :focus-visible {
+  outline-color: var(--on-leather);
+  outline-offset: -4px;
+}
+
+.badge {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-start: calc(50% + 6px);
+  min-inline-size: 20px;
+  padding-inline: 5px;
+  border-radius: 10px;
+  background: var(--brass);
+  color: #1d1613;
+  font: 600 0.8125rem/20px var(--font);
+  text-align: center;
 }
 
 /* --- Nhóm nội dung và danh sách --- */
@@ -244,7 +286,7 @@ svg.lucide {
 .notice h2,
 .empty h2,
 .dialog h2 {
-  font: 600 1.3125rem/1.25 var(--font-display);
+  font: 600 1.375rem/1.25 var(--font-display);
 }
 
 .section-aside {
@@ -254,14 +296,14 @@ svg.lucide {
 }
 
 .tally strong {
-  font: 600 1.3125rem/1 var(--font-display);
+  font: 600 1.375rem/1 var(--font-display);
   color: var(--ink);
 }
 
+/* Bảng trận đấu: kẻ đậm trên dưới, kẻ mảnh giữa các dòng */
 .list {
-  background: var(--surface);
-  border-radius: var(--radius);
-  overflow: hidden;
+  border-block: 2px solid var(--edge);
+  background: var(--card);
 }
 
 .row {
@@ -273,6 +315,10 @@ svg.lucide {
 
 .row + .row {
   border-block-start: 1px solid var(--line);
+}
+
+.row.stacked {
+  flex-wrap: wrap;
 }
 
 .row-main,
@@ -292,18 +338,36 @@ svg.lucide {
   gap: 3px;
 }
 
+.row.stacked .row-main {
+  flex-basis: 100%;
+}
+
 .row-main.split {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
 }
 
-.row-main.split .row-detail {
-  display: block;
-}
-
 .row-arrow {
   color: var(--ink-soft);
+}
+
+.row.rejected .member-name,
+.row.rejected .amount {
+  text-decoration: line-through;
+  color: var(--ink-soft);
+}
+
+.answer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  inline-size: 100%;
+  padding: 0 6px 12px 14px;
+}
+
+.answer .button {
+  flex: 1;
 }
 
 .member-name {
@@ -317,7 +381,7 @@ svg.lucide {
   vertical-align: -0.15em;
   inline-size: 1em !important;
   block-size: 1em !important;
-  color: #d29a12;
+  color: var(--brass);
   fill: currentcolor;
 }
 
@@ -330,10 +394,15 @@ svg.lucide {
   color: var(--ink-soft);
 }
 
+.row-detail strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .amount {
   display: grid;
   justify-items: end;
-  font: 600 1.1875rem/1.25 var(--font-display);
+  font: 600 1.25rem/1.25 var(--font-display);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -385,7 +454,7 @@ svg.lucide {
   overflow-wrap: anywhere;
 }
 
-/* Trạng thái gói tập */
+/* Trạng thái gói tập và khoản chờ duyệt */
 
 .status.expired {
   color: var(--red);
@@ -411,7 +480,7 @@ svg.lucide {
   place-content: center;
   inline-size: 18px;
   block-size: 18px;
-  border-radius: 4px;
+  border-radius: 2px;
   background: var(--sunken);
   color: var(--ink-soft);
   font: 600 0.75rem/1 var(--font-display);
@@ -419,7 +488,7 @@ svg.lucide {
 
 .week-strip .on {
   background: var(--ink);
-  color: var(--surface);
+  color: var(--card);
 }
 
 /* --- Điểm danh --- */
@@ -428,6 +497,11 @@ svg.lucide {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.check-row:disabled {
+  color: inherit;
+  cursor: default;
 }
 
 .check-mark {
@@ -448,7 +522,7 @@ svg.lucide {
 .check-row[aria-checked='true'] .check-mark {
   border-color: var(--green);
   background: var(--green);
-  color: var(--surface);
+  color: var(--card);
 }
 
 .row:has(.check-row[aria-checked='true']) {
@@ -464,9 +538,9 @@ svg.lucide {
   gap: 8px;
   min-block-size: var(--tap);
   padding: 8px 16px;
-  border: 1px solid var(--line);
+  border: 2px solid var(--edge);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--card);
   color: var(--ink);
   font-weight: 600;
   line-height: 1.25;
@@ -483,20 +557,23 @@ svg.lucide {
 }
 
 .button.primary {
-  border-color: var(--blue);
-  background: var(--blue);
-  color: var(--on-blue);
+  border-color: var(--red-fill);
+  background: var(--red-fill);
+  color: var(--on-red);
 }
 
 .button.danger {
-  border-color: var(--red);
-  background: var(--red);
-  color: var(--surface);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.button.danger-text,
+.button.plain {
+  border-color: transparent;
+  background: none;
 }
 
 .button.danger-text {
-  border-color: transparent;
-  background: none;
   color: var(--red);
 }
 
@@ -509,18 +586,25 @@ svg.lucide {
 .button.on-dark {
   min-block-size: 44px;
   padding: 6px 12px;
-  border-color: rgb(255 255 255 / 0.35);
+  border-color: var(--on-leather-soft);
   background: none;
-  color: var(--on-corner);
+  color: var(--on-leather);
 }
 
 .button.add-line {
   background: none;
-  border-style: dashed;
-  border-color: var(--ink-soft);
+  border: 2px dashed var(--ink-soft);
+}
+
+/* Nút chính của danh sách dài luôn trong tầm tay */
+.button.sticky {
+  position: sticky;
+  inset-block-end: calc(var(--safe-bottom) + 12px);
+  z-index: 5;
 }
 
 .icon-button {
+  position: relative;
   flex: none;
   display: grid;
   place-content: center;
@@ -532,19 +616,36 @@ svg.lucide {
   color: var(--ink-soft);
 }
 
+.icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .icon-button.on-dark {
-  color: var(--on-corner);
+  color: var(--on-leather);
+}
+
+.icon-button.alert::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 7px;
+  inset-inline-end: 7px;
+  inline-size: 12px;
+  block-size: 12px;
+  border: 2px solid var(--leather);
+  border-radius: 50%;
+  background: var(--rope-red);
 }
 
 .on-dark:focus-visible {
-  outline-color: var(--on-corner);
+  outline-color: var(--on-leather);
 }
 
 .text-button {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--blue);
+  color: var(--navy);
   font-weight: 600;
   text-decoration: underline;
 }
@@ -567,7 +668,7 @@ svg.lucide {
 }
 
 .file-button:has(:focus-visible) {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--navy);
   outline-offset: 2px;
 }
 
@@ -578,29 +679,35 @@ svg.lucide {
 }
 
 .contact-bar .button {
-  padding-inline: 6px;
+  gap: 6px;
+  padding-inline: 4px;
+  white-space: nowrap;
 }
 
-/* --- Thẻ gói tập và thẻ hoa hồng --- */
+/* --- Gói theo tháng --- */
 
-.package-card {
+.package-card,
+.ticket,
+.scorecard {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: var(--gap);
+  border: 2px solid var(--edge);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--card);
 }
 
 .package-remaining {
-  font: 600 1.75rem/1.15 var(--font-display);
+  font: 600 1.875rem/1.15 var(--font-display);
 }
 
-.package-card.expired .package-remaining {
+.expired .package-remaining {
   color: var(--red);
 }
 
-.package-card.expiring .package-remaining {
+.expiring .package-remaining {
   color: var(--amber);
 }
 
@@ -610,8 +717,8 @@ svg.lucide {
 }
 
 .progress {
-  block-size: 8px;
-  border-radius: 4px;
+  block-size: 10px;
+  border: 2px solid var(--edge);
   background: var(--sunken);
   overflow: hidden;
 }
@@ -630,14 +737,168 @@ svg.lucide {
   background: var(--amber);
 }
 
+/* --- Vé tích --- */
+
+.ticket-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 calc(var(--gap) * -1);
+  padding: 0 var(--gap) 12px;
+  border-block-end: 2px dashed var(--edge);
+  font: 400 1.25rem/1.3 var(--font-poster);
+}
+
+.ticket-head strong {
+  font: 600 1.25rem/1.3 var(--font-display);
+}
+
+/* Hai vết bấm ở mép vé */
+.ticket::before,
+.ticket::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 44px;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.ticket::before {
+  inset-inline-start: -13px;
+  clip-path: inset(0 0 0 11px);
+}
+
+.ticket::after {
+  inset-inline-end: -13px;
+  clip-path: inset(0 11px 0 0);
+}
+
+.stamps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px 6px;
+}
+
+.stamps li {
+  display: grid;
+  place-content: center;
+  aspect-ratio: 1;
+  max-block-size: 60px;
+  border: 2px dotted var(--ink-soft);
+  border-radius: 50%;
+  color: var(--ink-soft);
+  font: 600 1rem/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dấu mực đóng tay nên không thẳng hàng */
+.stamps .stamped {
+  border: 2px solid var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+  rotate: -9deg;
+}
+
+.stamps .stamped:nth-child(3n + 1) {
+  rotate: 7deg;
+}
+
+.stamps .stamped:nth-child(4n + 2) {
+  rotate: -3deg;
+}
+
+.stamps .over {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+/* --- Lịch tích ngày --- */
+
+.calendar {
+  padding: 4px 8px 10px;
+  border-block: 2px solid var(--edge);
+  background: var(--card);
+}
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calendar-head strong {
+  font: 600 1.1875rem/1.25 var(--font-display);
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+}
+
+.calendar-weekday {
+  padding-block: 4px;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.calendar-grid button {
+  display: grid;
+  place-content: center;
+  block-size: 44px;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  font: 600 1.125rem/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-grid button:disabled {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.calendar-grid .today {
+  border-color: var(--edge);
+}
+
+.calendar-grid [aria-pressed='true'],
+.calendar-grid [aria-pressed='true']:disabled {
+  background: var(--green);
+  color: var(--card);
+}
+
+/* --- Bảng điểm hoa hồng --- */
+
 .net-label {
+  text-align: center;
   color: var(--ink-soft);
 }
 
 .net-amount {
   margin-block-start: -8px;
-  font: 600 2.75rem/1.1 var(--font-display);
-  font-variant-numeric: tabular-nums;
+  font: 400 clamp(1.75rem, 9vw, 2.5rem) / 1.25 var(--font-poster);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Con dấu chốt sổ */
+.scorecard.paid::after {
+  content: 'Đã nhận';
+  position: absolute;
+  inset-block-start: -14px;
+  inset-inline-end: 10px;
+  padding: 1px 8px;
+  border: 3px double var(--green);
+  background: var(--card);
+  color: var(--green);
+  font: 400 0.9375rem/1.4 var(--font-poster);
+  rotate: 6deg;
 }
 
 .breakdown div,
@@ -648,16 +909,37 @@ svg.lucide {
   padding-block: 8px;
 }
 
-.breakdown div + div,
+/* Hàng chấm dẫn từ nội dung tới số tiền, như bảng giá in ngày xưa */
+.breakdown div {
+  align-items: baseline;
+  gap: 6px;
+}
+
+.breakdown div::after {
+  content: '';
+  flex: 1;
+  order: 1;
+  border-block-end: 2px dotted var(--ink-soft);
+  opacity: 0.6;
+}
+
+.breakdown dd {
+  order: 2;
+  font: 600 1.1875rem/1.25 var(--font-display);
+}
+
 .facts div + div {
   border-block-start: 1px solid var(--line);
 }
 
 .breakdown dt,
 .facts dt {
-  flex: none;
   max-inline-size: 60%;
   color: var(--ink-soft);
+}
+
+.facts dt {
+  flex: none;
 }
 
 .breakdown dd,
@@ -669,23 +951,13 @@ svg.lucide {
 
 .facts {
   padding: 4px 14px;
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-block: 2px solid var(--edge);
+  background: var(--card);
 }
 
-.date-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.date-tags span {
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--green-soft);
-  color: var(--green);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
+.scorecard .toggle {
+  padding-block-start: 10px;
+  border-block-start: 2px solid var(--edge);
 }
 
 /* --- Giáo án và bài tập --- */
@@ -694,21 +966,21 @@ svg.lucide {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  border-block-end: 1px solid var(--line);
+  border: 2px solid var(--edge);
+  border-radius: var(--radius);
 }
 
 .segments a {
   display: grid;
   place-content: center;
   min-block-size: 44px;
-  color: var(--ink-soft);
+  font-weight: 600;
   text-align: center;
 }
 
 .segments a[aria-current] {
-  background: linear-gradient(var(--blue) 0 0) bottom / 100% 3px no-repeat;
-  color: var(--blue);
-  font-weight: 600;
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .days {
@@ -724,14 +996,14 @@ svg.lucide {
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: var(--gap);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-block: 2px solid var(--edge);
+  background: var(--card);
   font-size: 1.0625rem;
   overflow-wrap: anywhere;
 }
 
 .lesson h2 {
-  font: 600 1.3125rem/1.25 var(--font-display);
+  font: 600 1.375rem/1.25 var(--font-display);
 }
 
 .lesson * + h2 {
@@ -765,7 +1037,7 @@ svg.lucide {
   inline-size: 7px;
   block-size: 7px;
   border-radius: 50%;
-  background: var(--ink-soft);
+  background: var(--red);
 }
 
 .lesson .subitem::before {
@@ -774,7 +1046,7 @@ svg.lucide {
 }
 
 .exercise-title {
-  font: 600 1.5rem/1.25 var(--font-display);
+  font: 600 1.625rem/1.25 var(--font-display);
   overflow-wrap: anywhere;
 }
 
@@ -798,7 +1070,7 @@ svg.lucide {
   display: flex;
   align-items: center;
   min-block-size: 44px;
-  color: var(--blue);
+  color: var(--navy);
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
@@ -808,8 +1080,8 @@ svg.lucide {
 
 .grid-wrap {
   overflow-x: auto;
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-block: 2px solid var(--edge);
+  background: var(--card);
 }
 
 .week-grid {
@@ -852,7 +1124,7 @@ svg.lucide {
 }
 
 .week-grid .totals td {
-  font: 600 1.1875rem/1 var(--font-display);
+  font: 600 1.25rem/1 var(--font-display);
 }
 
 .week-grid .current {
@@ -892,9 +1164,9 @@ textarea {
   min-inline-size: 0;
   min-block-size: var(--tap);
   padding: 10px 12px;
-  border: 1px solid var(--ink-soft);
+  border: 2px solid var(--ink-soft);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--card);
   /* Dưới 16px Safari trên iPhone sẽ tự phóng to trang khi chạm vào ô. */
   font-size: 1rem;
   appearance: none;
@@ -946,7 +1218,7 @@ select {
 
 .error {
   padding: 12px 14px;
-  border-radius: var(--radius);
+  border-inline-start: 4px solid var(--red);
   background: var(--red-soft);
   color: var(--red);
 }
@@ -968,14 +1240,14 @@ fieldset legend {
 
 .group-box {
   padding: 14px;
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-block: 2px solid var(--edge);
+  background: var(--card);
 }
 
 .group-box legend {
   float: inline-start;
   margin: 0;
-  font: 600 1.1875rem/1.25 var(--font-display);
+  font: 600 1.25rem/1.25 var(--font-display);
 }
 
 .pair {
@@ -994,9 +1266,9 @@ fieldset legend {
   min-block-size: 44px;
   min-inline-size: 44px;
   padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
   font-size: 0.9375rem;
 }
 
@@ -1016,7 +1288,7 @@ fieldset legend {
 .chip[aria-pressed='true'] {
   border-color: var(--ink);
   background: var(--ink);
-  color: var(--surface);
+  color: var(--paper);
   font-weight: 600;
 }
 
@@ -1042,7 +1314,7 @@ fieldset legend {
   margin: 0;
   border: 2px solid var(--ink-soft);
   border-radius: 16px;
-  background: var(--surface);
+  background: var(--card);
   cursor: pointer;
 }
 
@@ -1065,12 +1337,60 @@ fieldset legend {
 
 .toggle input:checked::before {
   translate: 20px 0;
-  background: var(--surface);
+  background: var(--card);
+}
+
+.toggle input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .version {
   text-align: center;
   font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+/* --- Cổng vào: áp phích trận đấu --- */
+
+.poster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--gap);
+  max-inline-size: 440px;
+  min-block-size: 100dvh;
+  margin-inline: auto;
+  padding: calc(var(--safe-top) + 9vh) 20px calc(var(--safe-bottom) + 32px);
+}
+
+.poster h1 {
+  font: 400 clamp(2.75rem, 17vw, 4.75rem) / 1.08 var(--font-poster);
+  text-align: center;
+}
+
+.poster h1 span {
+  color: var(--red);
+}
+
+.poster h2 {
+  font: 600 1.375rem/1.25 var(--font-display);
+}
+
+.poster .ropes {
+  margin-block-end: 12px;
+  background: linear-gradient(
+    to bottom,
+    var(--red-fill) 0 3px,
+    transparent 3px 6px,
+    var(--ink) 6px 9px,
+    transparent 9px 12px,
+    var(--navy) 12px 15px
+  );
+}
+
+.poster > [role='status'] {
+  text-align: center;
   color: var(--ink-soft);
 }
 
@@ -1080,7 +1400,7 @@ fieldset legend {
   display: grid;
   gap: 10px;
   padding: var(--gap);
-  border-radius: var(--radius);
+  border-inline-start: 4px solid var(--brass);
   background: var(--amber-soft);
 }
 
@@ -1099,7 +1419,6 @@ fieldset legend {
   display: grid;
   gap: 8px;
   padding: 14px 14px 14px 32px;
-  border-radius: var(--radius);
   background: var(--amber-soft);
   list-style: disc;
   overflow-wrap: anywhere;
@@ -1132,7 +1451,7 @@ fieldset legend {
   padding: 12px 16px;
   border-radius: var(--radius);
   background: var(--ink);
-  color: var(--canvas);
+  color: var(--paper);
 }
 
 .update-banner {
@@ -1145,22 +1464,22 @@ fieldset legend {
   justify-content: center;
   gap: 8px 12px;
   padding: 12px var(--gap) calc(var(--safe-bottom) + 12px);
-  background: var(--surface);
-  border-block-start: 3px solid var(--blue);
+  background: var(--card);
+  border-block-start: 4px solid var(--red-fill);
 }
 
 .dialog {
   inline-size: min(440px, calc(100vw - 32px));
   max-block-size: calc(100dvh - 48px);
   padding: 20px;
-  border: 0;
+  border: 3px double var(--edge);
   border-radius: var(--radius);
-  background: var(--canvas);
+  background: var(--paper);
   color: var(--ink);
 }
 
 .dialog::backdrop {
-  background: rgb(7 13 25 / 0.6);
+  background: rgb(12 8 7 / 0.66);
 }
 
 .dialog[open] {

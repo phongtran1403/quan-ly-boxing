@@ -1,3 +1,5 @@
+import '@fontsource/alfa-slab-one/latin-400.css';
+import '@fontsource/alfa-slab-one/vietnamese-400.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/vietnamese-600.css';
 import '@fontsource/be-vietnam-pro/latin-400.css';

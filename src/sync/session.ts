@@ -1,25 +1,32 @@
-import type { FirebaseApp } from 'firebase/app';
-import type { Auth } from 'firebase/auth';
-import { db } from '../data';
+import { db, repository } from '../data';
+import { adoptAccount, LocalDataError } from '../data/account';
+import { mergeLegacyRecords } from '../data/legacy';
+import type { Access, Account } from '../domain/access';
+import type { Backend, SheetsReport, User } from './backend';
 import { SyncEngine, type SyncStatus } from './engine';
 import { loadFirebaseConfig, storeFirebaseConfig, type FirebaseConfig } from './firebaseConfig';
 
 export type SyncState =
   /** Chưa bật đồng bộ: dữ liệu chỉ nằm trên máy này. */
   | { state: 'off' }
-  | { state: 'signed-out' }
+  /** Đang mở kết nối, chưa biết đã đăng nhập hay chưa. */
+  | { state: 'opening' }
+  | { state: 'signed-out'; notice: string | null }
+  /** Đăng nhập được nhưng chưa được cấp quyền, hoặc quản trị đã khoá. */
+  | { state: 'no-access'; email: string }
   | { state: 'signed-in'; email: string; status: SyncStatus };
 
-const AUTH_ERRORS: Record<string, string> = {
+const ERRORS: Record<string, string> = {
   'auth/invalid-credential': 'Email hoặc mật khẩu không đúng.',
   'auth/invalid-email': 'Email không hợp lệ.',
-  'auth/email-already-in-use': 'Email này đã có tài khoản. Hãy bấm Đăng nhập.',
+  'auth/missing-email': 'Hãy nhập email trước.',
+  'auth/email-already-in-use': 'Email này đã có tài khoản với mật khẩu khác. Hãy dùng email khác.',
   'auth/weak-password': 'Mật khẩu cần ít nhất 6 ký tự.',
   'auth/too-many-requests': 'Thử sai quá nhiều lần. Đợi vài phút rồi thử lại.',
   'auth/network-request-failed': 'Không có mạng. Kiểm tra kết nối rồi thử lại.',
   'auth/operation-not-allowed': 'Firebase chưa bật cách đăng nhập Email/Password.',
   'auth/admin-restricted-operation':
-    'Đã khoá tạo tài khoản mới. Hãy bấm Đăng nhập bằng tài khoản đã có.',
+    'Firebase đang khoá tạo tài khoản mới. Mở ở Authentication, Settings, User actions, bật "Enable create (sign-up)".',
   'auth/configuration-not-found': 'Firebase chưa bật Authentication.',
   'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Mã kết nối sai: apiKey không hợp lệ.',
   'permission-denied': 'Firebase từ chối truy cập. Kiểm tra lại phần Rules của Firestore.',
@@ -29,16 +36,23 @@ const AUTH_ERRORS: Record<string, string> = {
 
 export function describeSyncError(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
-  return (code && AUTH_ERRORS[code]) ?? (error instanceof Error ? error.message : String(error));
+  return (code && ERRORS[code]) ?? (error instanceof Error ? error.message : String(error));
 }
 
-/** Vòng đời đồng bộ: nạp Firebase khi cần, theo dõi đăng nhập, chạy/dừng bộ máy đồng bộ. */
+const ACCESS_RETRY_MS = 30_000;
+
+/** Vòng đời đồng bộ: nạp Firebase khi cần, theo dõi đăng nhập và quyền, chạy/dừng bộ máy đồng bộ. */
 class SyncSession {
-  private current: SyncState = { state: 'off' };
+  private current: SyncState = loadFirebaseConfig() ? { state: 'opening' } : { state: 'off' };
   private readonly listeners = new Set<() => void>();
-  private app: FirebaseApp | null = null;
-  private auth: Auth | null = null;
+  private backend: Backend | null = null;
+  private user: User | null = null;
   private engine: SyncEngine | null = null;
+  private engineAccess: Access | null = null;
+  private stopWatchingAccounts: () => void = () => undefined;
+  private stopWatchingAccess: () => void = () => undefined;
+  /** Xếp hàng các lần đổi quyền, vì mỗi lần có thể phải dọn kho trong máy. */
+  private adopting: Promise<void> = Promise.resolve();
 
   constructor() {
     window.addEventListener('online', () => this.engine?.wake());
@@ -62,38 +76,126 @@ class SyncSession {
   /** Mở kết nối nếu máy đã có cấu hình. Firebase chỉ được tải về khi thực sự dùng. */
   async open(): Promise<void> {
     const config = loadFirebaseConfig();
-    if (!config || this.app) return;
-    const [{ initializeApp }, { getAuth, onAuthStateChanged }] = await Promise.all([
-      import('firebase/app'),
-      import('firebase/auth'),
-    ]);
-    this.app = initializeApp(config);
-    this.auth = getAuth(this.app);
-    this.setState({ state: 'signed-out' });
-    onAuthStateChanged(this.auth, (user) => {
-      this.engine?.stop();
-      this.engine = null;
-      if (user) void this.run(user.uid, user.email ?? '');
-      else if (this.app) this.setState({ state: 'signed-out' });
-    });
+    if (!config || this.backend) return;
+    try {
+      const { createFirebaseBackend } = await import('./firebaseBackend');
+      const backend = createFirebaseBackend(config);
+      this.backend = backend;
+      backend.onUser((user) => void this.changeUser(backend, user));
+    } catch (error) {
+      this.setState({ state: 'signed-out', notice: describeSyncError(error) });
+    }
   }
 
-  private async run(uid: string, email: string): Promise<void> {
-    if (!this.app) return;
-    this.setState({ state: 'signed-in', email, status: { state: 'connecting' } });
-    const [{ getFirestore }, { createFirestoreRemote }] = await Promise.all([
-      import('firebase/firestore'),
-      import('./firestoreRemote'),
-    ]);
-    if (this.auth?.currentUser?.uid !== uid) return;
+  private async changeUser(backend: Backend, user: User | null): Promise<void> {
+    await this.close();
+    if (this.backend !== backend) return;
+    this.user = user;
+    if (user) await this.run(backend, user);
+    else {
+      const notice = this.current.state === 'signed-out' ? this.current.notice : null;
+      this.setState({ state: 'signed-out', notice });
+    }
+  }
+
+  /** Dừng mọi thứ đang chạy cho tài khoản hiện tại, không đụng tới dữ liệu. */
+  private async close(): Promise<void> {
+    this.user = null;
+    this.stopWatchingAccess();
+    await this.stopEngine();
+  }
+
+  private async stopEngine(): Promise<void> {
+    const { engine } = this;
+    this.engine = null;
+    this.engineAccess = null;
+    this.stopWatchingAccounts();
+    await engine?.stop();
+  }
+
+  private async run(backend: Backend, user: User): Promise<void> {
+    this.report(user, { state: 'connecting' });
+    // Mở bằng quyền đã biết để dùng được ngay cả khi mất mạng; máy chủ trả lời sau thì cập nhật.
+    const known = await db.readMeta('session');
+    if (known?.uid === user.uid) this.startEngine(backend, user, known.access);
+    this.watchAccess(backend, user);
+  }
+
+  private watchAccess(backend: Backend, user: User): void {
+    let retry: ReturnType<typeof setTimeout>;
+    const stop = backend.watchAccess(
+      user.uid,
+      (access) => {
+        this.adopting = this.adopting
+          .then(() => this.adopt(backend, user, access))
+          .catch((error: unknown) => this.reportError(user, error));
+      },
+      (error) => {
+        this.reportError(user, error);
+        retry = setTimeout(() => this.watchAccess(backend, user), ACCESS_RETRY_MS);
+      },
+    );
+    this.stopWatchingAccess = () => {
+      stop();
+      clearTimeout(retry);
+    };
+  }
+
+  private report(user: User, status: SyncStatus): void {
+    if (this.user === user) this.setState({ state: 'signed-in', email: user.email, status });
+  }
+
+  private reportError(user: User, error: unknown): void {
+    this.report(user, { state: 'error', message: describeSyncError(error) });
+  }
+
+  private async adopt(backend: Backend, user: User, access: Access | null): Promise<void> {
+    if (this.user !== user) return;
+    const isSameScope =
+      access &&
+      this.engineAccess?.isAdmin === access.isAdmin &&
+      this.engineAccess.coachId === access.coachId;
+    if (!isSameScope) await this.stopEngine();
+    if (!access) {
+      await this.forgetGym();
+      this.setState({ state: 'no-access', email: user.email });
+      return;
+    }
+    try {
+      await adoptAccount(db, user.uid, access);
+    } catch (error) {
+      if (!(error instanceof LocalDataError)) throw error;
+      this.setState({ state: 'signed-out', notice: error.message });
+      await backend.signOut();
+      return;
+    }
+    if (!isSameScope && this.user === user) this.startEngine(backend, user, access);
+  }
+
+  private startEngine(backend: Backend, user: User, access: Access): void {
     const engine = new SyncEngine(
       db,
-      createFirestoreRemote(getFirestore(this.app), uid),
-      (status) => this.setState({ state: 'signed-in', email, status }),
+      backend.store,
+      access,
+      (status) => this.report(user, status),
       describeSyncError,
     );
     this.engine = engine;
-    await engine.start(uid);
+    this.engineAccess = access;
+    engine.start();
+    if (!access.isAdmin) return;
+    const onError = (error: unknown) => this.reportError(user, error);
+    this.stopWatchingAccounts = backend.watchAccounts(
+      (accounts) => void db.writeMeta('accounts', accounts),
+      onError,
+    );
+    if (access.coachId === null)
+      mergeLegacyRecords(db, () => backend.readLegacyRecords(user.uid)).catch(onError);
+  }
+
+  /** Xoá dữ liệu của phòng tập khỏi máy này. Sổ ghi lúc chưa có tài khoản thì không đụng tới. */
+  private async forgetGym(): Promise<void> {
+    if (await db.readMeta('session')) await repository.wipeLocal();
   }
 
   async connect(config: FirebaseConfig): Promise<void> {
@@ -104,29 +206,73 @@ class SyncSession {
 
   /** Tắt đồng bộ trên máy này. Dữ liệu trong máy và trên máy chủ đều giữ nguyên. */
   async disconnect(): Promise<void> {
-    const { app } = this;
-    await this.signOut();
-    this.app = null;
-    this.auth = null;
+    const { backend } = this;
+    this.backend = null;
+    await this.close();
     storeFirebaseConfig(null);
-    if (app) await (await import('firebase/app')).deleteApp(app);
+    await db.meta.clear();
+    await backend?.signOut();
+    await backend?.close();
     this.setState({ state: 'off' });
   }
 
+  private connected(): Backend {
+    if (!this.backend)
+      throw new Error('Chưa kết nối được máy chủ. Kiểm tra mạng rồi mở lại ứng dụng.');
+    return this.backend;
+  }
+
   async signIn(email: string, password: string): Promise<void> {
-    const { signInWithEmailAndPassword } = await import('firebase/auth');
-    if (this.auth) await signInWithEmailAndPassword(this.auth, email, password);
+    await this.connected().signIn(email, password);
   }
 
   async signUp(email: string, password: string): Promise<void> {
-    const { createUserWithEmailAndPassword } = await import('firebase/auth');
-    if (this.auth) await createUserWithEmailAndPassword(this.auth, email, password);
+    await this.connected().signUp(email, password);
   }
 
+  async sendPasswordReset(email: string): Promise<void> {
+    if (!email.trim()) throw new Error('Hãy nhập email trước.');
+    await this.connected().sendPasswordReset(email.trim());
+  }
+
+  /** Đăng xuất và dọn dữ liệu của phòng tập trên máy này; sổ vẫn còn trên máy chủ. */
   async signOut(): Promise<void> {
-    this.engine?.stop();
-    this.engine = null;
-    if (this.auth) await (await import('firebase/auth')).signOut(this.auth);
+    await this.close();
+    await this.forgetGym();
+    await this.backend?.signOut();
+  }
+
+  /** Số thay đổi trên máy này chưa tới máy chủ. */
+  async countUnsent(): Promise<number> {
+    return (await this.engine?.countDirty()) ?? 0;
+  }
+
+  async discardRejected(): Promise<void> {
+    await this.engine?.discardRejected();
+  }
+
+  /** Tài khoản chỉ nằm trên máy chủ, nên sửa quyền phải có mạng. */
+  private online(): Backend {
+    if (!navigator.onLine) throw new Error('Việc này cần có mạng. Hãy thử lại khi có kết nối.');
+    return this.connected();
+  }
+
+  async createAccount(password: string, account: Omit<Account, 'uid'>): Promise<void> {
+    const backend = this.online();
+    if (account.email.toLowerCase() === this.user?.email.toLowerCase())
+      throw new Error('Đây là email của chính bạn. Mỗi HLV cần một email riêng.');
+    const others = (await db.readMeta('accounts')) ?? [];
+    if (others.some((other) => other.email.toLowerCase() === account.email.toLowerCase()))
+      throw new Error('Email này đang là tài khoản của HLV khác.');
+    await backend.createAccount(password, account);
+  }
+
+  async saveAccount(account: Account): Promise<void> {
+    await this.online().saveAccount(account);
+  }
+
+  async readSheetsReport(): Promise<SheetsReport | null> {
+    return this.online().readSheetsReport();
   }
 }
 

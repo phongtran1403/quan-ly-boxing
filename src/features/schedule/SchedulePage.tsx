@@ -28,7 +28,7 @@ function rowsOfShift(
 }
 
 export function SchedulePage() {
-  const { views, settings } = useAppData();
+  const { views, settings, allows } = useAppData();
   const shifts = [...settings.shifts].sort((a, b) => a.start.localeCompare(b.start));
   const other = rowsOfShift(views, null, shifts);
   const unscheduled = views.filter(
@@ -55,7 +55,10 @@ export function SchedulePage() {
           <ul className="list">
             {unscheduled.map(({ member }) => (
               <li key={member.id} className="row">
-                <Link href={`/members/${member.id}/edit`} className="row-main">
+                <Link
+                  href={allows('members') ? `/members/${member.id}/edit` : `/members/${member.id}`}
+                  className="row-main"
+                >
                   <span className="member-name">{member.name}</span>
                   <span className="row-detail">{member.scheduleNote || 'Chưa có lịch'}</span>
                 </Link>

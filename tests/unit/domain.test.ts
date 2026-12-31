@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeMonth } from '../../src/domain/commission';
+import { accessOf, canDecide, DEFAULT_PERMISSIONS, OWNER_ACCESS } from '../../src/domain/access';
+import {
+  emptyPayroll,
+  firstOpenMonth,
+  monthLedger,
+  monthsOf,
+  suggestedRate,
+  summarizeMonth,
+} from '../../src/domain/commission';
 import {
   addMonths,
   ageOn,
@@ -10,6 +18,13 @@ import {
   weekdayOf,
 } from '../../src/domain/dates';
 import {
+  canExtend,
+  extensionBatches,
+  isExtendedByDefault,
+  withExtension,
+  withoutExtension,
+} from '../../src/domain/extension';
+import {
   buildMemberView,
   buildRoster,
   describeRemaining,
@@ -19,9 +34,9 @@ import {
 } from '../../src/domain/membership';
 import { parseMoney } from '../../src/domain/money';
 import { formatSchedule, parseSchedule, shiftFor } from '../../src/domain/schedule';
-import { DEFAULT_SETTINGS } from '../../src/domain/schema';
+import { DEFAULT_SETTINGS, FIRST_COACH_ID } from '../../src/domain/defaults';
 import { nameKey, normalizePhone, searchable } from '../../src/domain/text';
-import { attended, member, pack } from './builders';
+import { adjustment, attended, member, pack, revenue } from './builders';
 
 const TODAY = '2026-12-30';
 
@@ -119,6 +134,16 @@ describe('trạng thái gói tập', () => {
     expect(view(bySession, ['2026-11-30']).sessionsLeft).toBe(4);
   });
 
+  it('vé tích: ghi lại đúng những ngày đã tích của vé hiện tại', () => {
+    const ticket = view({ endOn: null, totalSessions: 12 }, [
+      '2026-12-09',
+      '2026-11-30',
+      '2026-12-02',
+    ]);
+    expect(ticket.stamps).toEqual(['2026-12-02', '2026-12-09']);
+    expect(ticket.sessionsLeft).toBe(10);
+  });
+
   it('lấy lần đóng tiền mới nhất làm gói hiện tại', () => {
     const packages = [
       pack({ id: 'old', paidOn: '2026-10-01', endOn: '2026-11-01' }),
@@ -182,6 +207,72 @@ describe('lịch ca và điểm danh', () => {
       ['Tập ngoài lịch', [['c', true]]],
     ]);
   });
+
+  it('người còn vé tích có mặt trong danh sách cả ngày không có lịch', () => {
+    const ticket = { endOn: null, totalSessions: 3 };
+    const views = [
+      buildMemberView(
+        member({ id: 'v', name: 'V', schedule: { '3': '17:30' } }),
+        [pack(ticket)],
+        [],
+        TODAY,
+        DEFAULT_SETTINGS,
+      ),
+      buildMemberView(
+        member({ id: 'h', name: 'H' }),
+        [pack({ ...ticket, usedBefore: 3 })],
+        [],
+        TODAY,
+        DEFAULT_SETTINGS,
+      ),
+    ];
+    expect(
+      buildRoster(views, [], shifts, TODAY).map((group) => [
+        group.title,
+        group.entries.map((entry) => entry.view.member.id),
+      ]),
+    ).toEqual([['Vé tích', ['v']]]);
+    expect(buildRoster(views, [], shifts, '2026-12-29')[0]?.title).toBe('Ca lỡ');
+  });
+});
+
+describe('cộng ngày hàng loạt', () => {
+  const holiday = { id: 'le', on: TODAY, days: 4, reason: 'Nghỉ lễ' };
+  const view = (patch: Parameters<typeof pack>[0], archived = false) =>
+    buildMemberView(member({ archived }), [pack(patch)], [], TODAY, DEFAULT_SETTINGS);
+
+  it('dời ngày kết thúc, nhớ lượt đã cộng và hoàn tác được', () => {
+    const original = pack({ endOn: '2026-12-30' });
+    const extended = withExtension(original, holiday);
+    expect(extended.endOn).toBe('2027-01-03');
+    expect(withExtension(extended, holiday)).toBe(extended);
+    expect(withoutExtension(extended, 'le')).toEqual(original);
+    expect(withoutExtension(original, 'le')).toBe(original);
+  });
+
+  it('gói không có hạn thì không cộng được', () => {
+    const ticket = pack({ endOn: null, totalSessions: 12 });
+    expect(withExtension(ticket, holiday)).toBe(ticket);
+    expect(canExtend(view({ endOn: null, totalSessions: 12 }))).toBe(false);
+  });
+
+  it('chọn sẵn người còn hạn, người đã nghỉ thì không có trong danh sách', () => {
+    expect(isExtendedByDefault(view({ endOn: '2027-01-05' }))).toBe(true);
+    expect(isExtendedByDefault(view({ endOn: '2026-12-29' }))).toBe(false);
+    expect(canExtend(view({ endOn: '2026-12-29' }))).toBe(true);
+    expect(canExtend(view({ endOn: '2027-01-05' }, true))).toBe(false);
+  });
+
+  it('gom từng lượt đã cộng, mới nhất trước', () => {
+    const batches = extensionBatches([
+      pack({ id: 'a', extensions: [{ ...holiday, id: 'cu', on: '2026-09-02' }, holiday] }),
+      pack({ id: 'b', extensions: [holiday] }),
+    ]);
+    expect(batches.map((batch) => [batch.id, batch.packageIds])).toEqual([
+      ['le', ['a', 'b']],
+      ['cu', ['a']],
+    ]);
+  });
 });
 
 describe('hoa hồng', () => {
@@ -192,20 +283,80 @@ describe('hoa hồng', () => {
   ];
 
   it('cộng theo tỉ lệ từng dòng, hoàn tiền là số âm', () => {
-    const summary = summarizeMonth(rows, null);
+    const summary = summarizeMonth(rows, null, []);
     expect(summary.revenue).toBe(13_000_000);
     expect(summary.gross).toBe(1_950_000);
     expect(summary.gymShare).toBe(11_050_000);
     expect(summary.net).toBe(1_950_000);
   });
 
-  it('tính ngày công rồi mới cộng/trừ khoản khác', () => {
-    const summary = summarizeMonth([{ amount: 10_000_000, rate: 0.3 }], {
-      workedDays: 21,
-      totalDays: 30,
-      adjustments: [{ label: 'Ứng trước', amount: -1_000_000 }],
-    });
+  it('tính ngày công rồi mới cộng/trừ các khoản đã duyệt', () => {
+    const summary = summarizeMonth(
+      [{ amount: 10_000_000, rate: 0.3 }],
+      { workedDays: 21, totalDays: 30 },
+      [
+        adjustment({ kind: 'deduction', amount: 1_000_000, status: 'approved' }),
+        adjustment({ kind: 'expense', amount: 200_000, status: 'approved' }),
+        adjustment({ kind: 'expense', amount: 999_000, status: 'pending' }),
+        adjustment({ kind: 'deduction', amount: 999_000, status: 'rejected' }),
+      ],
+    );
     expect(summary.earned).toBeCloseTo(2_100_000);
-    expect(summary.net).toBeCloseTo(1_100_000);
+    expect(summary.adjustments).toBe(-800_000);
+    expect(summary.net).toBeCloseTo(1_300_000);
+  });
+
+  it('mỗi HLV một sổ', () => {
+    const books = {
+      revenues: [
+        revenue({ id: 'r1', order: 1 }),
+        revenue({ id: 'r2', order: 0 }),
+        revenue({ id: 'r3', coachId: 'hlv-2', month: '2026-11', rate: 0.2 }),
+      ],
+      payrolls: [],
+      adjustments: [adjustment({ month: '2026-10' })],
+    };
+    expect(monthLedger(books, '2026-12', FIRST_COACH_ID).rows.map((row) => row.id)).toEqual([
+      'r2',
+      'r1',
+    ]);
+    expect(monthLedger(books, '2026-12', 'hlv-2').summary.net).toBe(0);
+    expect(monthsOf(books, FIRST_COACH_ID)).toEqual(['2026-12', '2026-10']);
+    expect(suggestedRate(books.revenues, 'hlv-2', 0.3)).toBe(0.2);
+    expect(suggestedRate(books.revenues, 'hlv-9', 0.3)).toBe(0.3);
+  });
+
+  it('khoản mới của tháng đã khoá dồn sang tháng gần nhất chưa khoá', () => {
+    const paid = (month: string) => ({ ...emptyPayroll(month, FIRST_COACH_ID), paid: true });
+    const payrolls = [paid('2026-12'), paid('2027-01')];
+    expect(firstOpenMonth(payrolls, '2026-12', FIRST_COACH_ID)).toBe('2027-02');
+    expect(firstOpenMonth(payrolls, '2026-11', FIRST_COACH_ID)).toBe('2026-11');
+    expect(firstOpenMonth(payrolls, '2026-12', 'hlv-2')).toBe('2026-12');
+  });
+});
+
+describe('ai được duyệt', () => {
+  const coachAccess = accessOf({
+    email: 'hlv@example.com',
+    coachId: 'hlv-2',
+    active: true,
+    admin: false,
+    rate: 0.3,
+    permissions: DEFAULT_PERMISSIONS,
+  });
+  const hasAccount = (coachId: string) => coachId === 'hlv-2';
+
+  it('khoản chi: quản trị duyệt, HLV không tự duyệt được', () => {
+    const expense = { kind: 'expense', coachId: 'hlv-2' } as const;
+    expect(canDecide(OWNER_ACCESS, expense, hasAccount)).toBe(true);
+    expect(canDecide(coachAccess, expense, hasAccount)).toBe(false);
+  });
+
+  it('khoản trừ: chính HLV duyệt, quản trị chỉ thay khi HLV chưa có tài khoản', () => {
+    const deduction = { kind: 'deduction', coachId: 'hlv-2' } as const;
+    expect(canDecide(coachAccess, deduction, hasAccount)).toBe(true);
+    expect(canDecide(OWNER_ACCESS, deduction, hasAccount)).toBe(false);
+    expect(canDecide(OWNER_ACCESS, { ...deduction, coachId: 'hlv-3' }, hasAccount)).toBe(true);
+    expect(canDecide(coachAccess, { ...deduction, coachId: 'hlv-3' }, hasAccount)).toBe(false);
   });
 });

@@ -30,6 +30,11 @@ export function loadFirebaseConfig(): FirebaseConfig | null {
   return parseFirebaseConfig(stored ?? import.meta.env.VITE_FIREBASE_CONFIG ?? '');
 }
 
+/** Mã kết nối gắn sẵn trong bản đang chạy, nên mọi máy chỉ cần đăng nhập. */
+export function hasBuiltInConfig(): boolean {
+  return parseFirebaseConfig(import.meta.env.VITE_FIREBASE_CONFIG ?? '') !== null;
+}
+
 export function storeFirebaseConfig(config: FirebaseConfig | null): void {
   if (config) localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
   else localStorage.removeItem(STORAGE_KEY);

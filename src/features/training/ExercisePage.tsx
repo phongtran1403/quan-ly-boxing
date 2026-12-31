@@ -6,7 +6,8 @@ import { useAppData } from '../AppData';
 import { LessonText } from './LessonText';
 
 export function ExercisePage({ id }: { id: string }) {
-  const exercise = useAppData().exercises.find((item) => item.id === id);
+  const { exercises, allows } = useAppData();
+  const exercise = exercises.find((item) => item.id === id);
   if (!exercise) return <Redirect to="/training/library" replace />;
   const { kind, title, group, equipment, level, description } = exercise;
   return (
@@ -15,13 +16,15 @@ export function ExercisePage({ id }: { id: string }) {
       subtitle={group}
       backTo={`/training/library/${kind}`}
       actions={
-        <Link
-          href={`/training/exercises/${id}/edit`}
-          className="icon-button on-dark"
-          aria-label="Sửa bài tập"
-        >
-          <Pencil aria-hidden />
-        </Link>
+        allows('lessons') && (
+          <Link
+            href={`/training/exercises/${id}/edit`}
+            className="icon-button on-dark"
+            aria-label="Sửa bài tập"
+          >
+            <Pencil aria-hidden />
+          </Link>
+        )
       }
     >
       <h2 className="exercise-title">{title}</h2>

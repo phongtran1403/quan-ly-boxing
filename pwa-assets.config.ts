@@ -1,6 +1,6 @@
 import { defineConfig } from '@vite-pwa/assets-generator/config';
 
-const background = '#0e1a33';
+const background = '#a3201d';
 
 /** Tạo lại biểu tượng: npm run icons */
 export default defineConfig({

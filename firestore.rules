@@ -2,28 +2,186 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Mỗi tài khoản chỉ thấy dữ liệu của chính mình.
-    match /users/{uid}/records/{recordId} {
-      function isOwner() {
-        return request.auth != null && request.auth.uid == uid;
+    // ---------- Ai đang gọi ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function gymPath() {
+      return /databases/$(database)/documents/gym/main;
+    }
+    function accountPath() {
+      return /databases/$(database)/documents/accounts/$(request.auth.uid);
+    }
+    function isOwner() {
+      return signedIn() && exists(gymPath()) && get(gymPath()).data.owner == request.auth.uid;
+    }
+    // Tài khoản HLV do quản trị tạo và chưa bị khoá.
+    function isStaff() {
+      return signedIn() && exists(accountPath()) && get(accountPath()).data.active == true;
+    }
+    function isAdmin() {
+      return isOwner() || (isStaff() && get(accountPath()).data.admin == true);
+    }
+    function can(permission) {
+      return isAdmin() || (isStaff() && get(accountPath()).data.permissions[permission] == true);
+    }
+
+    // ---------- Bản ghi ----------
+
+    function next() {
+      return request.resource.data.data;
+    }
+    function previous() {
+      return resource.data.data;
+    }
+    function isNew() {
+      return resource == null;
+    }
+    // Đúng dạng, đúng bảng, và bản cũ không được đè lên bản mới hơn.
+    function isRecord(recordId, tables) {
+      let record = request.resource.data;
+      return record.keys().hasOnly(['table', 'id', 'updatedAt', 'data', 'syncedAt'])
+        && record.table in tables
+        && recordId == record.table + '__' + record.id
+        && record.updatedAt is number
+        && record.data is map
+        && record.data.id == record.id
+        && record.syncedAt == request.time
+        && (isNew() || record.updatedAt >= resource.data.updatedAt);
+    }
+    // So với bản đang có, chỉ những trường này được đổi.
+    function changesOnly(fields) {
+      return next().diff(previous()).affectedKeys().hasOnly(fields.concat(['updatedAt']));
+    }
+
+    // ---------- Phòng tập và tài khoản ----------
+
+    match /gym/main {
+      allow get: if signedIn();
+      // Phòng tập chưa có chủ thì tài khoản đăng nhập đầu tiên nhận, sau đó không đổi được.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['owner', 'createdAt'])
+        && request.resource.data.owner == request.auth.uid;
+    }
+    // Kết quả ghi Google Sheets. Apps Script ghi bằng quyền chủ dự án, không qua các quy tắc này.
+    match /gym/sheets {
+      allow get: if isAdmin();
+    }
+
+    match /accounts/{uid} {
+      function isAccount() {
+        let account = request.resource.data;
+        return account.keys().hasOnly(
+            ['email', 'coachId', 'active', 'admin', 'rate', 'permissions', 'updatedAt'])
+          && account.email is string
+          && account.coachId is string && account.coachId != ''
+          && account.active is bool
+          && account.admin is bool
+          && account.rate is number && account.rate >= 0 && account.rate <= 1
+          && account.permissions is map
+          && account.updatedAt == request.time;
       }
-      function isValid() {
-        let record = request.resource.data;
-        return record.keys().hasOnly(['table', 'id', 'updatedAt', 'data', 'syncedAt'])
-          && record.table in ['members', 'packages', 'revenues', 'payrolls', 'attendance', 'settings', 'lessons', 'exercises']
-          && recordId == record.table + '__' + record.id
-          && record.updatedAt is number
-          && record.data is map
-          && record.syncedAt == request.time;
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isAccount();
+      // Khoá bằng active = false, không xoá tài liệu.
+    }
+
+    // ---------- Dữ liệu dùng chung ----------
+
+    match /records/{recordId} {
+      function isAllowed() {
+        let table = request.resource.data.table;
+        return isAdmin()
+          || (table == 'attendance' && can('attendance'))
+          || (table in ['lessons', 'exercises'] && can('lessons'))
+          // Xoá học viên và xoá lần đóng tiền là việc của quản trị.
+          || (table == 'members' && can('members') && next().deleted == 0)
+          || (table == 'packages' && can('packages') && next().deleted == 0)
+          || (table == 'packages' && can('extend') && !isNew()
+            && changesOnly(['endOn', 'extensions']));
+      }
+      allow read: if isOwner() || isStaff();
+      // Ứng dụng chỉ xoá mềm (deleted = 1), không xoá tài liệu.
+      allow create, update: if isRecord(recordId,
+          ['coaches', 'members', 'packages', 'attendance', 'settings', 'lessons', 'exercises'])
+        && isAllowed();
+    }
+
+    // ---------- Sổ hoa hồng riêng của từng HLV ----------
+
+    match /ledgers/{coachId}/records/{recordId} {
+      function isMine() {
+        return isStaff() && get(accountPath()).data.coachId == coachId;
+      }
+      function payrollPath(month) {
+        return /databases/$(database)/documents/ledgers/$(coachId)/records/$('payrolls__' + month + '_' + coachId);
+      }
+      // HLV đã xác nhận nhận tiền: số liệu của tháng đứng yên cho tới khi quản trị mở lại.
+      function isLocked(month) {
+        return exists(payrollPath(month)) && get(payrollPath(month)).data.data.paid == true;
+      }
+      function isApproved(item) {
+        return item.status == 'approved' && item.deleted == 0;
       }
 
-      allow read: if isOwner();
-      allow create: if isOwner() && isValid();
-      // Bản cũ không được đè lên bản mới hơn.
-      allow update: if isOwner() && isValid()
-        && request.resource.data.updatedAt >= resource.data.updatedAt;
-      // Ứng dụng chỉ xoá mềm (deleted = 1), không xoá tài liệu.
-      allow delete: if false;
+      function revenueAllowed() {
+        return !isLocked(next().month)
+          && (isNew() || !isLocked(previous().month))
+          // HLV tự ghi đóng tiền thì tỉ lệ phải đúng mức quản trị đặt.
+          && (isAdmin() || (isMine() && can('packages')
+            && (next().rate == get(accountPath()).data.rate
+              || (!isNew() && next().rate == previous().rate))));
+      }
+
+      function payrollAllowed() {
+        // Tháng đã nhận tiền chỉ có một thay đổi được phép: quản trị mở lại.
+        return (isAdmin() && (isNew() || previous().paid == false || next().paid == false))
+          || (isMine() && next().paid == true && next().deleted == 0
+            && (isNew()
+              ? next().workedDays == null && next().totalDays == null
+              : previous().paid == false && previous().deleted == 0
+                && changesOnly(['paid', 'paidOn', 'paidAmount'])));
+      }
+
+      function adjustmentAllowed() {
+        // Khoản đang được tính trong tháng đã khoá thì không ai thêm, sửa, xoá được.
+        return (!isApproved(next()) || !isLocked(next().month))
+          && (isNew() || !isApproved(previous()) || !isLocked(previous().month))
+          && (isAdmin() || (isMine() && (isOwnExpense() || isAnswerToDeduction())));
+      }
+      // HLV gửi khoản chi: luôn chờ duyệt; đã duyệt rồi thì không sửa, không xoá được.
+      function isOwnExpense() {
+        return next().kind == 'expense'
+          && (next().status == 'pending' || (next().deleted == 1 && !isNew()))
+          && (isNew() || (previous().kind == 'expense' && previous().status != 'approved'));
+      }
+      // HLV trả lời khoản trừ: chỉ đổi trạng thái, không đổi được số tiền.
+      function isAnswerToDeduction() {
+        return !isNew()
+          && previous().kind == 'deduction' && previous().status == 'pending'
+          && previous().deleted == 0
+          && next().status in ['approved', 'rejected']
+          && changesOnly(['status', 'decidedOn', 'month'])
+          && (next().month == previous().month || isLocked(previous().month));
+      }
+
+      allow read: if isAdmin() || isMine();
+      allow create, update: if isRecord(recordId, ['revenues', 'payrolls', 'adjustments'])
+        && next().coachId == coachId
+        && (isNew() || previous().coachId == coachId)
+        && (request.resource.data.table != 'payrolls' || next().id == next().month + '_' + coachId)
+        && (request.resource.data.table == 'revenues' ? revenueAllowed()
+          : request.resource.data.table == 'payrolls' ? payrollAllowed()
+          : adjustmentAllowed());
+    }
+
+    // ---------- Dữ liệu của bản 1.x ----------
+
+    // Chỉ để đọc lại lúc nâng cấp; bản 2 không ghi vào đây nữa.
+    match /users/{uid}/records/{recordId} {
+      allow read: if signedIn() && request.auth.uid == uid;
     }
   }
 }

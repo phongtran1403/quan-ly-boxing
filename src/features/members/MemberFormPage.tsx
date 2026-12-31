@@ -34,7 +34,7 @@ export function EditMemberPage({ id }: { id: string }) {
 }
 
 function MemberForm({ initial, isNew = false }: { initial: Draft<Member>; isNew?: boolean }) {
-  const { views, viewById } = useAppData();
+  const { views, viewById, access, allows } = useAppData();
   const { toast, confirm } = useFeedback();
   const [, navigate] = useLocation();
   const goBack = useGoBack('/members');
@@ -60,7 +60,12 @@ function MemberForm({ initial, isNew = false }: { initial: Draft<Member>; isNew?
 
   // Lưu xong, khi hồ sơ mới đã có trong kho thì sang bước ghi đóng tiền.
   if (isNew && viewById.has(draft.id))
-    return <Redirect to={`/members/${draft.id}/packages/new`} replace />;
+    return (
+      <Redirect
+        to={allows('packages') ? `/members/${draft.id}/packages/new` : `/members/${draft.id}`}
+        replace
+      />
+    );
 
   const remove = async () => {
     const accepted = await confirm({
@@ -127,9 +132,9 @@ function MemberForm({ initial, isNew = false }: { initial: Draft<Member>; isNew?
           onChange={(starred) => set({ starred })}
         />
         <button type="submit" className="button primary">
-          {isNew ? 'Lưu và ghi đóng tiền' : 'Lưu hồ sơ'}
+          {isNew && allows('packages') ? 'Lưu và ghi đóng tiền' : 'Lưu hồ sơ'}
         </button>
-        {!isNew && (
+        {!isNew && access.isAdmin && (
           <button type="button" className="button danger-text" onClick={() => void remove()}>
             Xoá học viên
           </button>

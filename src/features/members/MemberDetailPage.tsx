@@ -1,8 +1,13 @@
 import { MessageCircle, MessageSquare, Pencil, Phone } from 'lucide-react';
 import { Link, Redirect } from 'wouter';
 import { repository } from '../../data';
-import { ageOn, daysBetween, formatDate, formatDayMonth } from '../../domain/dates';
-import { describeRemaining, reminderMessage, type MemberView } from '../../domain/membership';
+import { ageOn, daysBetween, formatDate } from '../../domain/dates';
+import {
+  describeRemaining,
+  hasTicket,
+  reminderMessage,
+  type MemberView,
+} from '../../domain/membership';
 import { formatMoney, formatPercent } from '../../domain/money';
 import { formatSchedule } from '../../domain/schedule';
 import type { Package } from '../../domain/schema';
@@ -11,20 +16,16 @@ import { callLink, smsLink, zaloLink } from '../../platform/contact';
 import { useFeedback } from '../../ui/Feedback';
 import { Page, Section } from '../../ui/Page';
 import { useAppData } from '../AppData';
-
-const RECENT_ATTENDANCE = 24;
+import { AttendanceCalendar } from './AttendanceCalendar';
+import { Ticket } from './Ticket';
+import { useCanEditPackage } from './useCanEditPackage';
 
 export function MemberDetailPage({ id }: { id: string }) {
-  const { viewById, attendance, today } = useAppData();
+  const { viewById, today, allows } = useAppData();
   const view = viewById.get(id);
   if (!view) return <Redirect to="/members" replace />;
 
   const { member, packages } = view;
-  const dates = attendance
-    .filter((item) => item.memberId === id)
-    .map((item) => item.date)
-    .sort()
-    .reverse();
   const schedule = formatSchedule(member.schedule, member.scheduleNote);
 
   return (
@@ -33,13 +34,19 @@ export function MemberDetailPage({ id }: { id: string }) {
       subtitle={schedule || 'Chưa có lịch tập'}
       backTo="/members"
       actions={
-        <Link href={`/members/${id}/edit`} className="icon-button on-dark" aria-label="Sửa hồ sơ">
-          <Pencil aria-hidden />
-        </Link>
+        allows('members') && (
+          <Link href={`/members/${id}/edit`} className="icon-button on-dark" aria-label="Sửa hồ sơ">
+            <Pencil aria-hidden />
+          </Link>
+        )
       }
     >
       {member.phone && <ContactBar view={view} />}
       <CurrentPackage view={view} />
+
+      <Section title="Ngày đã tập">
+        <AttendanceCalendar memberId={id} />
+      </Section>
 
       <Section title="Hồ sơ">
         <dl className="facts">
@@ -65,19 +72,7 @@ export function MemberDetailPage({ id }: { id: string }) {
         </ul>
       </Section>
 
-      <Section title="Điểm danh gần đây" aside={`${dates.length} buổi`}>
-        {dates.length === 0 ? (
-          <p className="empty-line">Chưa có buổi nào được điểm danh trong ứng dụng.</p>
-        ) : (
-          <p className="date-tags">
-            {dates.slice(0, RECENT_ATTENDANCE).map((date) => (
-              <span key={date}>{formatDayMonth(date)}</span>
-            ))}
-          </p>
-        )}
-      </Section>
-
-      <ArchiveButton view={view} />
+      {allows('members') && <ArchiveButton view={view} />}
     </Page>
   );
 }
@@ -124,20 +119,32 @@ function ContactBar({ view }: { view: MemberView }) {
 }
 
 function CurrentPackage({ view }: { view: MemberView }) {
-  const { member, current, status, usedSessions } = view;
-  const { today } = useAppData();
-  const renewHref = `/members/${member.id}/packages/new`;
+  const { member, current, status } = view;
+  const { today, allows } = useAppData();
+  const renewLink = allows('packages') && (
+    <Link
+      href={`/members/${member.id}/packages/new`}
+      className={hasTicket(view) ? 'button' : 'button primary'}
+    >
+      {current ? 'Gia hạn' : 'Ghi lần đóng tiền đầu tiên'}
+    </Link>
+  );
   if (!current)
     return (
       <div className="package-card">
         <p className="package-remaining">Chưa có gói tập</p>
-        <Link href={renewHref} className="button primary">
-          Ghi lần đóng tiền đầu tiên
-        </Link>
+        {renewLink}
       </div>
     );
+  if (hasTicket(view))
+    return (
+      <>
+        <Ticket view={view} />
+        {renewLink}
+      </>
+    );
 
-  const progress = packageProgress(current, usedSessions, today);
+  const progress = packageProgress(current, today);
   return (
     <div className={`package-card ${status}`}>
       <p className="package-remaining">{describeRemaining(view)}</p>
@@ -156,51 +163,60 @@ function CurrentPackage({ view }: { view: MemberView }) {
           <p className="package-dates">{progress.label}</p>
         </>
       )}
-      <Link href={renewHref} className="button primary">
-        Gia hạn
-      </Link>
+      {renewLink}
     </div>
   );
 }
 
-function packageProgress(
-  item: Package,
-  used: number,
-  today: string,
-): { ratio: number; label: string } | null {
-  const clamp = (value: number) => Math.min(1, Math.max(0, value));
-  if (item.totalSessions)
-    return {
-      ratio: clamp(used / item.totalSessions),
-      label: `Đã tập ${used.toLocaleString('vi-VN')}/${item.totalSessions} buổi${item.endOn ? `, hạn đến ${formatDate(item.endOn)}` : ''}`,
-    };
+/** Thời gian đã trôi qua của gói tính theo tháng. */
+function packageProgress(item: Package, today: string): { ratio: number; label: string } | null {
   if (!item.endOn) return null;
   const label = item.paidOn
     ? `${formatDate(item.paidOn)} đến ${formatDate(item.endOn)}`
     : `Hạn đến ${formatDate(item.endOn)}`;
   const length = item.paidOn ? daysBetween(item.paidOn, item.endOn) : 0;
   return {
-    ratio: item.paidOn && length > 0 ? clamp(daysBetween(item.paidOn, today) / length) : 1,
+    ratio:
+      item.paidOn && length > 0
+        ? Math.min(1, Math.max(0, daysBetween(item.paidOn, today) / length))
+        : 1,
     label,
   };
 }
 
 function PackageRow({ item, memberId }: { item: Package; memberId: string }) {
+  const { allows } = useAppData();
+  const canEdit = useCanEditPackage(item.id);
+  // Số tiền khách đóng chỉ hiện cho người được ghi đóng tiền.
+  const showsMoney = allows('packages');
+  const extraDays = item.extensions.reduce((sum, { days }) => sum + days, 0);
   const period = [
     item.totalSessions && `${item.totalSessions} buổi`,
     item.endOn && `đến ${formatDate(item.endOn)}`,
-    item.discount > 0 && `giảm ${formatPercent(item.discount)}`,
+    extraDays > 0 && `đã cộng ${extraDays} ngày`,
+    showsMoney && item.discount > 0 && `giảm ${formatPercent(item.discount)}`,
     item.note,
   ].filter(Boolean);
+  const content = (
+    <>
+      <span>
+        <span className="member-name">{formatDate(item.paidOn) || 'Không rõ ngày'}</span>
+        <span className="row-detail">{period.join(' · ')}</span>
+      </span>
+      <span className="amount">
+        {showsMoney && item.amount !== null && formatMoney(item.amount)}
+      </span>
+    </>
+  );
   return (
     <li className="row">
-      <Link href={`/members/${memberId}/packages/${item.id}`} className="row-main split">
-        <span>
-          <span className="member-name">{formatDate(item.paidOn) || 'Không rõ ngày'}</span>
-          <span className="row-detail">{period.join(' · ')}</span>
-        </span>
-        <span className="amount">{item.amount === null ? '' : formatMoney(item.amount)}</span>
-      </Link>
+      {canEdit ? (
+        <Link href={`/members/${memberId}/packages/${item.id}`} className="row-main split">
+          {content}
+        </Link>
+      ) : (
+        <div className="row-main split">{content}</div>
+      )}
     </li>
   );
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_WEEK_FOCUS, NO_SHEETS } from './defaults';
 
 /**
  * Lược đồ dữ liệu - nguồn duy nhất cho cả kiểu TypeScript lẫn kiểm tra dữ liệu
@@ -36,7 +37,22 @@ export const memberSchema = base.extend({
   archived: z.boolean(),
 });
 
-/** Một lần đóng tiền: gói theo thời hạn, theo số buổi, hoặc cả hai. */
+export const coachSchema = base.extend({
+  name: z.string().min(1),
+  /** Đã nghỉ dạy. */
+  archived: z.boolean(),
+  order: z.number(),
+});
+
+/** Một lần được cộng ngày, ví dụ nghỉ lễ. `id` chung cho mọi người trong cùng một lượt. */
+const extensionSchema = z.object({
+  id: z.string(),
+  on: isoDate,
+  days: z.number().int(),
+  reason: z.string(),
+});
+
+/** Một lần đóng tiền: gói theo thời hạn, vé tính theo buổi, hoặc cả hai. */
 export const packageSchema = base.extend({
   memberId: z.string(),
   paidOn: isoDate.nullable(),
@@ -48,10 +64,13 @@ export const packageSchema = base.extend({
   amount: z.number().nullable(),
   discount: z.number().min(0).max(1),
   note: z.string(),
+  /** `endOn` đã gồm các ngày này; giữ lại để xem và hoàn tác. */
+  extensions: z.array(extensionSchema).default([]),
 });
 
-/** Một dòng doanh thu tính hoa hồng. Số âm là hoàn tiền. */
+/** Một dòng doanh thu tính hoa hồng cho một HLV. Số âm là hoàn tiền. */
 export const revenueSchema = base.extend({
+  coachId: z.string(),
   month: monthKey,
   payer: z.string(),
   memberId: z.string().nullable(),
@@ -63,13 +82,38 @@ export const revenueSchema = base.extend({
   order: z.number(),
 });
 
-/** Chốt hoa hồng một tháng. `id` chính là tháng 'YYYY-MM'. */
+/** Chốt hoa hồng một tháng của một HLV. `id` = '<tháng>_<mã HLV>'. */
 export const payrollSchema = base.extend({
+  coachId: z.string(),
+  month: monthKey,
   /** Tính theo ngày công: hoa hồng × workedDays / totalDays. null = hưởng đủ tháng. */
   workedDays: z.number().min(0).nullable(),
   totalDays: z.number().positive().nullable(),
-  adjustments: z.array(z.object({ label: z.string(), amount: z.number() })),
+  /** HLV đã xác nhận nhận tiền. Từ lúc đó mọi số liệu của tháng bị khoá. */
   paid: z.boolean(),
+  paidOn: isoDate.nullable(),
+  /** Số tiền tại lúc xác nhận. */
+  paidAmount: z.number().nullable(),
+});
+
+/** Khoản cộng hoặc trừ vào tiền cuối tháng của một HLV. Chỉ khoản đã duyệt mới được tính. */
+export const adjustmentSchema = base.extend({
+  coachId: z.string(),
+  month: monthKey,
+  date: isoDate.nullable(),
+  /**
+   * expense: HLV chi hộ phòng tập, quản trị duyệt.
+   * deduction: phòng tập trừ của HLV, HLV duyệt.
+   * bonus: phòng tập cộng thêm, không cần duyệt.
+   */
+  kind: z.enum(['expense', 'deduction', 'bonus']),
+  label: z.string().min(1),
+  /** Luôn dương; cộng hay trừ là do `kind`. */
+  amount: z.number().positive(),
+  note: z.string(),
+  status: z.enum(['pending', 'approved', 'rejected']),
+  /** Ngày được duyệt hoặc bị từ chối. */
+  decidedOn: isoDate.nullable(),
 });
 
 /** Một lượt điểm danh. `id` = '<ngày>_<mã học viên>' nên bấm trùng trên hai máy không bị nhân đôi. */
@@ -109,15 +153,6 @@ export const shiftSchema = z.object({
   end: clock,
 });
 
-const DEFAULT_WEEK_FOCUS = {
-  '2': 'Sức mạnh',
-  '3': 'Tốc độ',
-  '4': 'Kỹ thuật',
-  '5': 'Sức mạnh',
-  '6': 'Tốc độ',
-  '7': 'Kỹ thuật',
-};
-
 export const settingsSchema = base.extend({
   defaultRate: z.number().min(0).max(1),
   /** Báo sắp hết hạn khi còn ≤ số ngày / số buổi này. */
@@ -126,12 +161,16 @@ export const settingsSchema = base.extend({
   shifts: z.array(shiftSchema),
   /** Thứ → nội dung tập. Cài đặt lưu từ bản cũ chưa có mục này. */
   weekFocus: z.partialRecord(weekdayKey, z.string()).default(DEFAULT_WEEK_FOCUS),
+  /** Mã file Google Sheets nhận bản ghi hằng đêm; rỗng = không ghi. */
+  sheets: z.object({ customers: z.string(), training: z.string() }).default(NO_SHEETS),
 });
 
 export type Member = z.infer<typeof memberSchema>;
 export type Package = z.infer<typeof packageSchema>;
 export type Revenue = z.infer<typeof revenueSchema>;
 export type Payroll = z.infer<typeof payrollSchema>;
+export type Adjustment = z.infer<typeof adjustmentSchema>;
+export type Coach = z.infer<typeof coachSchema>;
 export type Attendance = z.infer<typeof attendanceSchema>;
 export type Lesson = z.infer<typeof lessonSchema>;
 export type Exercise = z.infer<typeof exerciseSchema>;
@@ -140,10 +179,12 @@ export type Settings = z.infer<typeof settingsSchema>;
 export type Schedule = Member['schedule'];
 
 export const recordSchemas = {
+  coaches: coachSchema,
   members: memberSchema,
   packages: packageSchema,
   revenues: revenueSchema,
   payrolls: payrollSchema,
+  adjustments: adjustmentSchema,
   attendance: attendanceSchema,
   settings: settingsSchema,
   lessons: lessonSchema,
@@ -154,10 +195,12 @@ export type TableName = keyof typeof recordSchemas;
 export const TABLE_NAMES = Object.keys(recordSchemas) as TableName[];
 
 export interface RecordTypes {
+  coaches: Coach;
   members: Member;
   packages: Package;
   revenues: Revenue;
   payrolls: Payroll;
+  adjustments: Adjustment;
   attendance: Attendance;
   settings: Settings;
   lessons: Lesson;
@@ -165,22 +208,11 @@ export interface RecordTypes {
 }
 export type AnyRecord = RecordTypes[TableName];
 
+/** Bảng nằm trong sổ riêng của từng HLV; các bảng còn lại dùng chung cả phòng tập. */
+export const LEDGER_TABLES = ['revenues', 'payrolls', 'adjustments'] as const satisfies TableName[];
+
 /** Phần dữ liệu do người dùng nhập, không gồm các cột kỹ thuật. */
 export type Draft<T> = Omit<T, 'updatedAt' | 'deleted' | 'dirty'>;
-
-export const SETTINGS_ID = 'settings';
-
-export const DEFAULT_SETTINGS: Draft<Settings> = {
-  id: SETTINGS_ID,
-  defaultRate: 0.3,
-  warnDays: 2,
-  warnSessions: 2,
-  shifts: [
-    { id: 'ca-lo', name: 'Ca lỡ', start: '17:30', end: '18:45' },
-    { id: 'ca-toi', name: 'Ca tối', start: '19:00', end: '20:15' },
-  ],
-  weekFocus: DEFAULT_WEEK_FOCUS,
-};
 
 export function attendanceId(date: string, memberId: string): string {
   return `${date}_${memberId}`;

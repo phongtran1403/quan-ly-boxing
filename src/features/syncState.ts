@@ -1,16 +1,25 @@
 import { useSyncExternalStore } from 'react';
-import { syncSession, type SyncState } from '../../sync/session';
+import { syncSession, type SyncState } from '../sync/session';
 
 export function useSyncState(): SyncState {
   return useSyncExternalStore(syncSession.subscribe, syncSession.getState);
 }
 
-export function describeSyncState(sync: SyncState): {
-  text: string;
-  tone: 'ok' | 'wait' | 'bad' | 'off';
-} {
-  if (sync.state === 'off') return { text: 'Chỉ lưu trên máy này', tone: 'off' };
-  if (sync.state === 'signed-out') return { text: 'Chưa đăng nhập đồng bộ', tone: 'wait' };
+export type SyncTone = 'ok' | 'wait' | 'bad' | 'off';
+
+export function describeSyncState(sync: SyncState): { text: string; tone: SyncTone } {
+  switch (sync.state) {
+    case 'off':
+      return { text: 'Chỉ lưu trên máy này', tone: 'off' };
+    case 'opening':
+      return { text: 'Đang mở kết nối', tone: 'wait' };
+    case 'signed-out':
+      return { text: 'Chưa đăng nhập', tone: 'bad' };
+    case 'no-access':
+      return { text: 'Tài khoản chưa được cấp quyền', tone: 'bad' };
+    case 'signed-in':
+      break;
+  }
   const { status } = sync;
   switch (status.state) {
     case 'connecting':
@@ -22,6 +31,8 @@ export function describeSyncState(sync: SyncState): {
         text: status.count > 0 ? `Mất mạng, ${status.count} thay đổi chờ gửi` : 'Mất mạng',
         tone: 'wait',
       };
+    case 'rejected':
+      return { text: `${status.count} thay đổi bị từ chối`, tone: 'bad' };
     case 'error':
       return { text: 'Đồng bộ gặp lỗi', tone: 'bad' };
     case 'synced':

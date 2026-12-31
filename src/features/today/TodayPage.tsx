@@ -2,6 +2,7 @@ import { Check, ChevronLeft, ChevronRight, MessageCircle, Plus, Settings } from 
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { repository } from '../../data';
+import { awaitingAnswer } from '../../domain/access';
 import {
   addDays,
   formatDate,
@@ -33,6 +34,8 @@ import { MemberRow, StatusText } from '../../ui/member';
 import { Page, Section } from '../../ui/Page';
 import { Picker } from '../../ui/Picker';
 import { useAppData } from '../AppData';
+import { AdjustmentRow } from '../income/AdjustmentRow';
+import { describeSyncState, useSyncState } from '../syncState';
 
 const BIRTHDAY_WINDOW_DAYS = 7;
 
@@ -70,14 +73,11 @@ export function TodayPage() {
           >
             <ChevronRight aria-hidden />
           </button>
-          {offset === 0 && (
-            <Link href="/settings" className="icon-button on-dark" aria-label="Cài đặt">
-              <Settings aria-hidden />
-            </Link>
-          )}
+          {offset === 0 && <SettingsLink />}
         </div>
       }
     >
+      {offset === 0 && <Approvals />}
       {views.length === 0 ? (
         <FirstRun />
       ) : (
@@ -96,7 +96,46 @@ export function TodayPage() {
   );
 }
 
+/** Đồng bộ có vấn đề thì nút Cài đặt có chấm đỏ, vì đó là chỗ xử lý. */
+function SettingsLink() {
+  const { text, tone } = describeSyncState(useSyncState());
+  const needsCare = tone === 'bad';
+  return (
+    <Link
+      href="/settings"
+      className={needsCare ? 'icon-button on-dark alert' : 'icon-button on-dark'}
+      aria-label={needsCare ? `Cài đặt. ${text}` : 'Cài đặt'}
+    >
+      <Settings aria-hidden />
+    </Link>
+  );
+}
+
+/** Những khoản chi, khoản trừ đang chờ chính người này trả lời. */
+function Approvals() {
+  const { books, access, hasAccount, coaches } = useAppData();
+  const waiting = awaitingAnswer(books.adjustments, access, hasAccount);
+  if (waiting.length === 0) return null;
+  return (
+    <Section title="Chờ bạn duyệt" aside={`${waiting.length} khoản`}>
+      <ul className="list">
+        {waiting.map((item) => (
+          <AdjustmentRow key={item.id} item={item} showCoach={coaches.length > 1} />
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
 function FirstRun() {
+  const { access } = useAppData();
+  if (!access.isAdmin)
+    return (
+      <div className="empty">
+        <h2>Chưa có học viên</h2>
+        <p>Danh sách sẽ hiện ở đây khi phòng tập thêm học viên và máy tải xong dữ liệu.</p>
+      </div>
+    );
   return (
     <div className="empty">
       <h2>Sổ còn trống</h2>
@@ -113,11 +152,12 @@ function FirstRun() {
 
 /** Lối tắt tới giáo án của ngày. Chỉ hiện khi đã dùng phần giáo án. */
 function LessonOfDay({ date }: { date: ISODate }) {
-  const { lessons, settings } = useAppData();
+  const { lessons, settings, allows } = useAppData();
   const focus = focusOn(date, settings.weekFocus);
   if (lessons.length === 0 || !focus) return null;
   const week = trainingWeekOf(date);
   const lesson = lessons.find((item) => item.id === lessonId(week, focus));
+  if (!lesson && !allows('lessons')) return null;
   return (
     <Section title="Giáo án" aside={formatWeek(week)}>
       <ul className="list">
@@ -139,7 +179,7 @@ function LessonOfDay({ date }: { date: ISODate }) {
 }
 
 function Roster({ date }: { date: ISODate }) {
-  const { views, attendance, settings, today } = useAppData();
+  const { views, attendance, settings, today, allows } = useAppData();
   const [picking, setPicking] = useState(false);
   const groups = buildRoster(views, attendance, settings.shifts, date);
   const listed = new Set(
@@ -156,9 +196,11 @@ function Roster({ date }: { date: ISODate }) {
           Không có ai xếp lịch {date === today ? 'hôm nay' : 'ngày này'}.
         </p>
       )}
-      <button type="button" className="button add-line" onClick={() => setPicking(true)}>
-        <Plus aria-hidden /> Thêm người tập ngoài lịch
-      </button>
+      {allows('attendance') && (
+        <button type="button" className="button add-line" onClick={() => setPicking(true)}>
+          <Plus aria-hidden /> Thêm người tập ngoài lịch
+        </button>
+      )}
       {picking && (
         <Picker
           title="Ai tập ngoài lịch?"
@@ -220,6 +262,7 @@ function RosterRow({
   date: ISODate;
   showTime: boolean;
 }) {
+  const { allows } = useAppData();
   const { view, present, time } = entry;
   const { member, status } = view;
   const needsAttention = status === 'expired' || status === 'expiring';
@@ -230,6 +273,7 @@ function RosterRow({
         role="checkbox"
         aria-checked={present}
         className="check-row"
+        disabled={!allows('attendance')}
         onClick={() => void repository.setAttendance(date, member.id, !present)}
       >
         <span className="check-mark">{present && <Check aria-hidden />}</span>

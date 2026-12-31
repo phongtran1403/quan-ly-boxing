@@ -19,33 +19,129 @@ async function addMember(page: Page, name: string) {
   await expect(page.getByRole('heading', { name: 'Ghi đóng tiền' })).toBeVisible();
 }
 
-test('thêm học viên, đóng tiền, điểm danh và hoa hồng tự tính', async ({ page }) => {
-  await addMember(page, 'Anh Mẫu');
-  await page.getByLabel('Tổng số buổi').fill('12');
+/** Mở phần bán vé tích 12 buổi, có hạn một tháng, hoa hồng 30%. */
+async function startTicket(page: Page, name: string) {
+  await addMember(page, name);
+  await page.getByRole('button', { name: 'Vé tích' }).click();
   await page.getByLabel('Giá gói').fill('1200000');
-  await page.getByLabel('Giảm giá').fill('15');
-  await expect(page.getByLabel('Số tiền thực thu')).toHaveValue('1.020.000');
+}
+
+async function savePayment(page: Page, name: string) {
   await page.getByRole('button', { name: 'Ghi đóng tiền' }).click();
+  await expect(page.getByText(`Đã ghi đóng tiền cho ${name}.`)).toBeVisible();
+  // Lưu xong thì tự về trang mở trước đó.
+  await expect(page.getByRole('button', { name: 'Ghi đóng tiền' })).toBeHidden();
+}
+
+const amount = (page: Page) => page.locator('.net-amount');
+
+test('bán vé tích, tích ngày đi tập, sửa ngày tích nhầm', async ({ page }) => {
+  await startTicket(page, 'Anh Mẫu');
+  await savePayment(page, 'Anh Mẫu');
+  await page.getByRole('link', { name: 'Mở hồ sơ Anh Mẫu' }).click();
   await expect(page.getByText('Còn 12 buổi · Còn 31 ngày')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Tích hôm nay' }).click();
+  await expect(page.getByText('Còn 11 buổi')).toBeVisible();
+  await expect(page.locator('.stamps .stamped')).toHaveText(['30/12']);
+
+  // Quên tích hôm trước thì tích bù trên lịch.
+  await page.getByRole('button', { name: '30/12/2026' }).click();
+  await expect(page.getByText('Còn 12 buổi')).toBeVisible();
+
+  // Vé tích đi ngày nào cũng được, nên luôn có mặt trong danh sách của ngày.
   await page.goto('/#/');
+  await page.getByRole('button', { name: 'Ngày trước' }).click();
   const row = page.getByRole('checkbox', { name: /Anh Mẫu/ });
   await row.click();
   await expect(row).toBeChecked();
-  await expect(row).toContainText('Còn 11 buổi');
+});
 
-  await page.getByRole('link', { name: 'Hoa hồng' }).click();
-  await expect(page.locator('.net-amount')).toHaveText('306.000 đ');
+test('hoa hồng: giảm giá, ngày công, khoản trừ, rồi khoá khi đã nhận tiền', async ({ page }) => {
+  await startTicket(page, 'Anh Mẫu');
+  await page.getByLabel('Giảm giá').fill('15');
+  await expect(page.getByLabel('Thực thu')).toHaveValue('1.020.000');
+  await savePayment(page, 'Anh Mẫu');
+  await page.goto('/#/income');
+  await expect(amount(page)).toHaveText('306.000 đ');
 
-  await page.getByRole('link', { name: 'Ngày công và khoản cộng/trừ' }).click();
+  await page.getByRole('link', { name: 'Đủ tháng' }).click();
   await page.getByLabel('Tính hoa hồng theo ngày công').check();
   await page.getByLabel('Số ngày làm').fill('15');
   await page.getByLabel('Số ngày của tháng').fill('30');
-  await page.getByRole('button', { name: 'Thêm khoản cộng/trừ' }).click();
-  await page.getByLabel('Nội dung').fill('Ứng trước');
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect(amount(page)).toHaveText('153.000 đ');
+
+  await page.getByRole('link', { name: 'Thêm khoản chi, khoản trừ' }).click();
+  await page.getByRole('button', { name: 'Khoản trừ' }).click();
+  await page.getByLabel('Nội dung').fill('Đi Sapa');
   await page.getByLabel('Số tiền').fill('50000');
   await page.getByRole('button', { name: 'Lưu', exact: true }).click();
-  await expect(page.locator('.net-amount')).toHaveText('103.000 đ');
+  await expect(amount(page)).toHaveText('103.000 đ');
+
+  // Bấm nhầm thì popup cho quay lại.
+  const paid = page.getByRole('switch', { name: /Đã nhận tiền hoa hồng/ });
+  await paid.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Quay lại' }).click();
+  await expect(paid).not.toBeChecked();
+  await paid.click();
+  await page.getByRole('button', { name: 'Đã nhận đủ tiền' }).click();
+  await expect(paid).toBeChecked();
+
+  // Tháng đã khoá: không thêm khoản thu, khoản đã duyệt không mở ra sửa được.
+  await expect(page.getByRole('link', { name: 'Thêm khoản thu' })).toBeHidden();
+  await expect(page.getByText('Đi Sapa')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Đi Sapa/ })).toBeHidden();
+
+  await paid.click();
+  await page.getByRole('button', { name: 'Mở lại tháng này' }).click();
+  await expect(page.getByRole('link', { name: /Đi Sapa/ })).toBeVisible();
+});
+
+test('nghỉ lễ: cộng ngày hàng loạt cho người được chọn, bỏ được cả lượt', async ({ page }) => {
+  for (const name of ['Anh Được Cộng', 'Em Không Cộng']) {
+    await addMember(page, name);
+    await page.getByLabel('Giá gói').fill('1200000');
+    await savePayment(page, name);
+  }
+  await page.goto('/#/members');
+  await page.getByRole('link', { name: 'Cộng ngày hàng loạt' }).click();
+  await page.getByRole('checkbox', { name: /Em Không Cộng/ }).click();
+  await page.getByLabel('Số ngày cộng').fill('4');
+  await page.getByLabel('Lý do').fill('Nghỉ Tết');
+  await expect(page.getByRole('checkbox', { name: /Anh Được Cộng/ })).toContainText('03/02/2027');
+  await page.getByRole('button', { name: 'Cộng 4 ngày cho 1 người' }).click();
+  await expect(page.getByText('Đã cộng 4 ngày cho 1 người.')).toBeVisible();
+
+  const row = (name: string) =>
+    page.getByRole('main').getByRole('listitem').filter({ hasText: name });
+  await page.goto('/#/members');
+  await expect(row('Anh Được Cộng')).toContainText('Còn 35 ngày');
+  await expect(row('Em Không Cộng')).toContainText('Còn 31 ngày');
+
+  await page.goto('/#/members/extend');
+  await page.getByRole('button', { name: 'Bỏ', exact: true }).click();
+  await page.getByRole('button', { name: 'Bỏ lần cộng này' }).click();
+  await expect(page.getByText('Đã bỏ lần cộng ngày.')).toBeVisible();
+  await page.goto('/#/members');
+  await expect(row('Anh Được Cộng')).toContainText('Còn 31 ngày');
+});
+
+test('nhiều HLV: mỗi người một sổ hoa hồng', async ({ page }) => {
+  await page.goto('/#/settings/coaches/new');
+  await page.getByLabel('Tên HLV').fill('Thầy Thử');
+  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await expect(page.getByRole('heading', { name: 'Thầy Thử' })).toBeVisible();
+
+  await startTicket(page, 'Anh Mẫu');
+  await page.getByLabel('Hoa hồng của').selectOption('Thầy Thử');
+  await page.getByLabel('Tỉ lệ hoa hồng').fill('40');
+  await savePayment(page, 'Anh Mẫu');
+  await page.goto('/#/income');
+  await expect(page.getByRole('button', { name: /HLV chính/ }).last()).toContainText('0 đ');
+  await expect(page.getByRole('button', { name: /Thầy Thử/ }).last()).toContainText('480.000 đ');
+  await page.getByRole('button', { name: 'Thầy Thử', exact: true }).click();
+  await expect(page.getByRole('link', { name: /Anh Mẫu/ })).toBeVisible();
 });
 
 test('nhập Excel, tìm người, xuất lại Excel', async ({ page }) => {
@@ -100,7 +196,7 @@ test('nhập Excel, tìm người, xuất lại Excel', async ({ page }) => {
   await page.getByLabel('Tìm học viên').fill('du han');
   await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1);
 
-  await page.goto('/#/settings');
+  await page.goto('/#/settings/data');
   // Ép dùng cách tải về, vì bảng Chia sẻ của điện thoại không điều khiển được trong kiểm thử.
   await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: () => false }));
   const download = page.waitForEvent('download');
@@ -197,33 +293,35 @@ test('lọc, sửa và xoá trong thư viện bài tập', async ({ page }) => {
 });
 
 test('mở trang con rồi quay lại vẫn ở đúng chỗ đang xem', async ({ page }) => {
-  await page.goto('/#/settings');
+  await importTraining(page);
+  await page.setViewportSize({ width: 412, height: 400 });
   const scrollY = () => page.evaluate(() => window.scrollY);
-  await page.evaluate(() => window.scrollTo(0, 500));
+  await page.evaluate(() => window.scrollTo(0, 120));
   // Không dùng click(): Playwright sẽ tự cuộn tới liên kết trước khi bấm.
-  await page.getByRole('link', { name: 'Nhập từ Excel' }).dispatchEvent('click');
-  await expect(page.getByRole('heading', { name: 'Nhập từ Excel' })).toBeVisible();
+  await page.getByRole('link', { name: /Tốc độ/ }).dispatchEvent('click');
+  await expect(page.getByRole('heading', { name: 'Tốc độ', exact: true })).toBeVisible();
   expect(await scrollY()).toBe(0);
   await page.getByRole('button', { name: 'Quay lại' }).click();
-  await expect(page.getByRole('heading', { name: 'Cài đặt' })).toBeVisible();
-  await expect.poll(scrollY).toBe(500);
+  await expect(page.getByRole('heading', { name: 'Tuần này' })).toBeVisible();
+  await expect.poll(scrollY).toBe(120);
 });
 
 test('sao lưu rồi khôi phục sau khi lỡ xoá', async ({ page }) => {
   await addMember(page, 'Em Sao Lưu');
-  await page.goto('/#/settings');
+  await page.goto('/#/settings/data');
   await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: () => false }));
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Tạo bản sao lưu' }).click();
   const backup = await readFile(await (await download).path());
 
+  await page.goto('/#/settings/account');
   await page.getByRole('button', { name: 'Xoá dữ liệu trên máy này' }).click();
   await page.getByRole('button', { name: 'Xoá hết' }).click();
   await expect(page.getByText('Đã xoá dữ liệu trên máy này.')).toBeVisible();
   await page.goto('/#/');
   await expect(page.getByText('Sổ còn trống')).toBeVisible();
 
-  await page.goto('/#/settings');
+  await page.goto('/#/settings/data');
   await page
     .locator('input[type=file]')
     .setInputFiles({ name: 'sao-luu.json', mimeType: 'application/json', buffer: backup });
@@ -252,6 +350,7 @@ test('không màn hình nào tràn ngang trên điện thoại nhỏ', async ({ 
   for (const path of [
     '#/',
     '#/members',
+    '#/members/extend',
     profile,
     `${profile}/edit`,
     `${profile}/packages/new`,
@@ -262,9 +361,18 @@ test('không màn hình nào tràn ngang trên điện thoại nhỏ', async ({ 
     '#/training/exercises/new/strength',
     '#/schedule',
     '#/income',
+    '#/income/hlv-1/2026-12/revenue',
+    '#/income/hlv-1/2026-12/adjustment',
+    '#/income/hlv-1/2026-12/days',
     '#/settings',
+    '#/settings/account',
+    '#/settings/class',
+    '#/settings/coaches',
+    '#/settings/coaches/new',
+    '#/settings/coaches/hlv-1',
+    '#/settings/sheets',
+    '#/settings/data',
     '#/settings/import',
-    '#/settings/sync',
   ]) {
     await page.goto(`/${path}`);
     await expect(page.getByRole('main')).toBeVisible();

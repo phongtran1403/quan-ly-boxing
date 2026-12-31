@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { buildMemberViews } from '../../src/domain/membership';
-import { DEFAULT_SETTINGS } from '../../src/domain/schema';
+import { DEFAULT_SETTINGS, FIRST_COACH_ID } from '../../src/domain/defaults';
 import { exportWorkbook } from '../../src/excel/exportWorkbook';
 import { parseWorkbook, type ImportData } from '../../src/excel/parseWorkbook';
 import {
@@ -12,7 +12,9 @@ import {
   type Cell,
   type Sheet,
 } from '../../src/excel/readXlsx';
-import { attended, member, pack, revenue, sheet } from './builders';
+import { customerTables, trainingTables } from '../../src/reports/tables';
+import { emptyPayroll } from '../../src/domain/commission';
+import { adjustment, attended, coach, member, pack, revenue, sheet } from './builders';
 
 const GREY = '999999';
 const GOLD = 'F1C232';
@@ -199,15 +201,15 @@ describe('nhập từ Excel', () => {
       ['2026-01', 'Người Lạ', -500_000, 0.3],
       ['2026-12', 'E Mẫu Hai', 1_500_000, 0.3],
     ]);
-    expect(data.payrolls).toEqual([
+    expect(data.settlements).toEqual([
       {
-        id: '2026-01',
+        month: '2026-01',
         workedDays: 21,
         totalDays: 30,
         adjustments: [{ label: 'Ứng trước', amount: -100_000 }],
         paid: true,
       },
-      { id: '2026-12', workedDays: null, totalDays: null, adjustments: [], paid: false },
+      { month: '2026-12', workedDays: null, totalDays: null, adjustments: [], paid: false },
     ]);
   });
 
@@ -274,40 +276,73 @@ describe('xuất Excel', () => {
     ];
     const attendance = [attended('2026-12-02', 'a')];
     const views = buildMemberViews(members, packages, attendance, '2026-12-30', DEFAULT_SETTINGS);
-    const blob = await exportWorkbook({
-      views,
-      revenues: [revenue()],
-      payrolls: [],
-      attendance,
-      lessons: [
+    const books = {
+      revenues: [revenue(), revenue({ id: 'r2', coachId: 'hlv-2', rate: 0.2 })],
+      payrolls: [
         {
-          id: '2026-12_5_sucmanh',
-          month: '2026-12',
-          week: 5,
-          focus: 'Sức mạnh',
-          content: '* Vòng tạ\n1. giật tạ',
-          order: 0,
-          updatedAt: 1,
-          deleted: 0,
-          dirty: 0,
+          ...emptyPayroll('2026-12', FIRST_COACH_ID),
+          ...{ updatedAt: 1, deleted: 0 as const, dirty: 0 as const },
+          paid: true,
+          paidOn: '2026-12-30',
         },
       ],
-      exercises: [],
-    });
+      adjustments: [
+        adjustment({ kind: 'deduction', label: 'Đi chơi', status: 'approved' }),
+        adjustment({ id: 'a2', coachId: 'hlv-2' }),
+      ],
+    };
+    const coaches = [{ id: FIRST_COACH_ID, name: 'HLV chính' }, coach()];
+    const blob = await exportWorkbook([
+      ...customerTables({ views, attendance, books, coaches }),
+      ...trainingTables({
+        lessons: [
+          {
+            id: '2026-12_5_sucmanh',
+            month: '2026-12',
+            week: 5,
+            focus: 'Sức mạnh',
+            content: '* Vòng tạ\n1. giật tạ',
+            order: 0,
+            updatedAt: 1,
+            deleted: 0,
+            dirty: 0,
+          },
+        ],
+        exercises: [],
+      }),
+    ]);
     const sheets = readXlsx(new Uint8Array(await blob.arrayBuffer()));
     expect(sheets.map((item) => item.name)).toEqual([
       'Danh sách học viên',
       'Doanh thu từng tháng',
       'Tổng kết hoa hồng',
+      'Chi và khoản trừ',
       'Điểm danh',
       'Giáo án',
       'Thư viện bài tập',
     ]);
-    expect(sheets[4]?.rows[1]?.map((cell) => cell?.value)).toEqual([
-      'Tuần 5 tháng 12/2026',
-      'Sức mạnh',
-      '* Vòng tạ\n1. giật tạ',
+    const values = (at: number, row: number) => sheets[at]?.rows[row]?.map((cell) => cell?.value);
+    expect(values(5, 1)).toEqual(['Tuần 5 tháng 12/2026', 'Sức mạnh', '* Vòng tạ\n1. giật tạ']);
+    expect(values(2, 1)?.slice(0, 8)).toEqual([
+      'Tháng 12/2026',
+      'HLV chính',
+      1_200_000,
+      360_000,
+      'Đủ tháng',
+      -200_000,
+      160_000,
+      'Đã nhận tiền hoa hồng',
     ]);
+    expect(values(2, 2)?.slice(1, 8)).toEqual([
+      'HLV Thử',
+      1_200_000,
+      240_000,
+      'Đủ tháng',
+      0,
+      240_000,
+      'Chưa nhận',
+    ]);
+    expect(values(3, 1)?.slice(3, 7)).toEqual(['Khoản trừ', 'Đi chơi', -200_000, 'Đã duyệt']);
 
     const data = parseCustomers(sheets);
     expect(
@@ -325,6 +360,6 @@ describe('xuất Excel', () => {
       amount: 1_200_000,
       discount: 0.15,
     });
-    expect(sheets[1]?.rows[1]?.[4]?.value).toBe(360_000);
+    expect(values(1, 1)?.[5]).toBe(360_000);
   });
 });
