@@ -382,6 +382,7 @@ describe('bản ghi Google Sheets lúc 02:00', () => {
         [
           ...['--silent', '--fail-with-body', '--request', method.toUpperCase()],
           ...['--header', `Authorization: ${PROJECT_OWNER.Authorization}`],
+          ...['--header', 'Content-Type: application/json'],
           ...['--data', JSON.stringify(body), `http://${FIRESTORE_HOST}/v1/${DATABASE}/${path}`],
         ],
         { encoding: 'utf8' },

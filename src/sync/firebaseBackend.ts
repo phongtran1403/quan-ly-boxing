@@ -46,6 +46,8 @@ async function claimGym(firestore: Firestore, uid: string): Promise<void> {
   });
 }
 
+const MAY_ALREADY_EXIST = ['auth/email-already-in-use', 'auth/admin-restricted-operation'];
+
 /** Một phiên Firebase riêng, dùng xong bỏ: tạo tài khoản ở phiên chính sẽ đăng nhập luôn vào nó. */
 async function createLogin(
   config: FirebaseConfig,
@@ -56,8 +58,9 @@ async function createLogin(
   try {
     const { user } = await createUserWithEmailAndPassword(auth, email, password).catch(
       (error: unknown) => {
-        // Lần trước tạo được tài khoản nhưng chưa kịp ghi quyền: đúng mật khẩu thì dùng tiếp.
-        if (error instanceof FirebaseError && error.code === 'auth/email-already-in-use')
+        // Đăng nhập đã có sẵn (lần trước chưa kịp ghi quyền, hoặc tạo tay ở trang Firebase):
+        // đúng mật khẩu thì dùng tiếp.
+        if (error instanceof FirebaseError && MAY_ALREADY_EXIST.includes(error.code))
           return signInWithEmailAndPassword(auth, email, password).catch(() => {
             throw error;
           });
