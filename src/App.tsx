@@ -1,7 +1,7 @@
 import {
   CalendarDays,
   ClipboardCheck,
-  Settings,
+  NotebookText,
   Users,
   Wallet,
   type LucideIcon,
@@ -21,6 +21,12 @@ import { ImportPage } from './features/settings/ImportPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { SyncPage } from './features/settings/SyncPage';
 import { TodayPage } from './features/today/TodayPage';
+import { EditExercisePage, NewExercisePage } from './features/training/ExerciseFormPage';
+import { ExercisePage } from './features/training/ExercisePage';
+import { CopyLessonPage, EditLessonPage, NewLessonPage } from './features/training/LessonFormPage';
+import { LessonPage } from './features/training/LessonPage';
+import { LessonsPage } from './features/training/LessonsPage';
+import { LibraryPage } from './features/training/LibraryPage';
 import { FeedbackProvider } from './ui/Feedback';
 import { UpdateBanner } from './UpdateBanner';
 
@@ -54,6 +60,27 @@ function Screens() {
         {({ id, packageId }) => <EditPackagePage key={packageId} memberId={id} id={packageId} />}
       </Route>
       <Route path="/schedule" component={SchedulePage} />
+      <Route path="/training" component={LessonsPage} />
+      <Route path="/training/new/:date?">
+        {({ date }) => <NewLessonPage key={date} {...(date && { date })} />}
+      </Route>
+      <Route path="/training/lessons/:id">{({ id }) => <LessonPage key={id} id={id} />}</Route>
+      <Route path="/training/lessons/:id/edit">
+        {({ id }) => <EditLessonPage key={id} id={id} />}
+      </Route>
+      <Route path="/training/lessons/:id/copy">
+        {({ id }) => <CopyLessonPage key={id} id={id} />}
+      </Route>
+      <Route path="/training/library/:kind?">
+        {({ kind }) => <LibraryPage {...(kind && { kind })} />}
+      </Route>
+      <Route path="/training/exercises/new/:kind">
+        {({ kind }) => <NewExercisePage key={kind} kind={kind} />}
+      </Route>
+      <Route path="/training/exercises/:id">{({ id }) => <ExercisePage key={id} id={id} />}</Route>
+      <Route path="/training/exercises/:id/edit">
+        {({ id }) => <EditExercisePage key={id} id={id} />}
+      </Route>
       <Route path="/income" component={IncomePage} />
       <Route path="/income/:month/new">
         {({ month }) => <NewRevenuePage key={month} month={month} />}
@@ -75,19 +102,21 @@ function Screens() {
 const TABS: readonly { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/', label: 'Hôm nay', icon: ClipboardCheck },
   { href: '/members', label: 'Học viên', icon: Users },
+  { href: '/training', label: 'Giáo án', icon: NotebookText },
   { href: '/schedule', label: 'Lịch tuần', icon: CalendarDays },
   { href: '/income', label: 'Hoa hồng', icon: Wallet },
-  { href: '/settings', label: 'Cài đặt', icon: Settings },
 ];
 
 /** Chỉ hiện ở năm màn hình chính; trang con dùng nút quay lại. */
 function TabBar() {
   const [location] = useLocation();
-  if (!TABS.some((tab) => tab.href === location)) return null;
+  // Thư viện bài tập là nửa thứ hai của màn hình Giáo án.
+  const current = location.startsWith('/training/library') ? '/training' : location;
+  if (!TABS.some((tab) => tab.href === current)) return null;
   return (
     <nav className="tabbar" aria-label="Màn hình chính">
       {TABS.map(({ href, label, icon: Icon }) => (
-        <Link key={href} href={href} aria-current={location === href ? 'page' : undefined}>
+        <Link key={href} href={href} aria-current={current === href ? 'page' : undefined}>
           <Icon aria-hidden />
           <span>{label}</span>
         </Link>

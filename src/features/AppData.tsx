@@ -9,6 +9,8 @@ import {
   TABLE_NAMES,
   type Attendance,
   type Draft,
+  type Exercise,
+  type Lesson,
   type Payroll,
   type Revenue,
   type Settings,
@@ -22,6 +24,8 @@ export interface AppData {
   revenues: Revenue[];
   payrolls: Payroll[];
   attendance: Attendance[];
+  lessons: Lesson[];
+  exercises: Exercise[];
 }
 
 const AppDataContext = createContext<AppData | null>(null);
@@ -43,16 +47,20 @@ function useToday(): ISODate {
 
 function loadAll() {
   return db.transaction('r', TABLE_NAMES, async () => {
-    const [members, packages, revenues, payrolls, attendance, settings] = await Promise.all([
-      db.members.filter((row) => !row.deleted).toArray(),
-      db.packages.filter((row) => !row.deleted).toArray(),
-      db.revenues.filter((row) => !row.deleted).toArray(),
-      db.payrolls.filter((row) => !row.deleted).toArray(),
-      db.attendance.filter((row) => !row.deleted).toArray(),
-      db.settings.get(SETTINGS_ID),
-    ]);
+    const [members, packages, revenues, payrolls, attendance, settings, lessons, exercises] =
+      await Promise.all([
+        db.members.filter((row) => !row.deleted).toArray(),
+        db.packages.filter((row) => !row.deleted).toArray(),
+        db.revenues.filter((row) => !row.deleted).toArray(),
+        db.payrolls.filter((row) => !row.deleted).toArray(),
+        db.attendance.filter((row) => !row.deleted).toArray(),
+        db.settings.get(SETTINGS_ID),
+        db.lessons.filter((row) => !row.deleted).toArray(),
+        db.exercises.filter((row) => !row.deleted).toArray(),
+      ]);
     members.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-    return { members, packages, revenues, payrolls, attendance, settings };
+    exercises.sort((a, b) => a.order - b.order);
+    return { members, packages, revenues, payrolls, attendance, settings, lessons, exercises };
   });
 }
 
@@ -63,7 +71,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const data = useMemo<AppData | null>(() => {
     if (!tables) return null;
-    const settings = tables.settings ?? DEFAULT_SETTINGS;
+    // Cài đặt lưu từ bản cũ có thể thiếu mục mới thêm.
+    const settings = { ...DEFAULT_SETTINGS, ...tables.settings };
     const views = buildMemberViews(
       tables.members,
       tables.packages,
@@ -79,6 +88,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       revenues: tables.revenues,
       payrolls: tables.payrolls,
       attendance: tables.attendance,
+      lessons: tables.lessons,
+      exercises: tables.exercises,
     };
   }, [tables, today]);
 

@@ -5,11 +5,13 @@ import {
   SETTINGS_ID,
   TABLE_NAMES,
   type Draft,
+  type Lesson,
   type Package,
   type RecordTypes,
   type Settings,
   type TableName,
 } from '../domain/schema';
+import type { TrainingData } from '../excel/parseTraining';
 import type { ImportData } from '../excel/parseWorkbook';
 import type { AppDatabase } from './db';
 
@@ -124,40 +126,49 @@ export class Repository {
 
   async updateSettings(patch: Partial<Draft<Settings>>): Promise<void> {
     await this.db.transaction('rw', this.db.settings, async () => {
-      const current = (await this.db.settings.get(SETTINGS_ID)) ?? DEFAULT_SETTINGS;
-      await this.save('settings', { ...current, ...patch, id: SETTINGS_ID });
+      const current = await this.db.settings.get(SETTINGS_ID);
+      await this.save('settings', {
+        ...DEFAULT_SETTINGS,
+        ...current,
+        ...patch,
+        id: SETTINGS_ID,
+      });
     });
   }
 
   /** Chỉ thêm bản ghi chưa có; những gì đã sửa trong ứng dụng được giữ nguyên. */
+  private async addMissing<K extends TableName>(
+    table: K,
+    drafts: readonly Draft<RecordTypes[K]>[],
+    result: ImportResult,
+  ): Promise<void> {
+    const records = this.db.records(table);
+    const existing = await records.bulkGet(drafts.map((draft) => draft.id));
+    const fresh: RecordTypes[K][] = [];
+    drafts.forEach((draft, index) => {
+      const previous = existing[index];
+      if (previous && !previous.deleted) {
+        result.skipped += 1;
+        return;
+      }
+      result.added += 1;
+      fresh.push({
+        ...draft,
+        updatedAt: previous ? nextTimestamp(previous) : IMPORT_TIMESTAMP,
+        deleted: 0,
+        dirty: 1,
+      } as RecordTypes[K]);
+    });
+    await records.bulkPut(fresh);
+  }
+
   async importData(data: ImportData): Promise<ImportResult> {
     const result: ImportResult = { added: 0, skipped: 0 };
-    const add = async <K extends TableName>(table: K, drafts: readonly Draft<RecordTypes[K]>[]) => {
-      const records = this.db.records(table);
-      const existing = await records.bulkGet(drafts.map((draft) => draft.id));
-      const fresh: RecordTypes[K][] = [];
-      drafts.forEach((draft, index) => {
-        const previous = existing[index];
-        if (previous && !previous.deleted) {
-          result.skipped += 1;
-          return;
-        }
-        result.added += 1;
-        fresh.push({
-          ...draft,
-          updatedAt: previous ? nextTimestamp(previous) : IMPORT_TIMESTAMP,
-          deleted: 0,
-          dirty: 1,
-        } as RecordTypes[K]);
-      });
-      await records.bulkPut(fresh);
-    };
-
     await this.db.transaction('rw', TABLE_NAMES, async () => {
-      await add('members', data.members);
-      await add('packages', data.packages);
-      await add('revenues', data.revenues);
-      await add('payrolls', data.payrolls);
+      await this.addMissing('members', data.members, result);
+      await this.addMissing('packages', data.packages, result);
+      await this.addMissing('revenues', data.revenues, result);
+      await this.addMissing('payrolls', data.payrolls, result);
       if (data.shifts.length > 0 && !(await this.db.settings.get(SETTINGS_ID)))
         await this.db.settings.put({
           ...DEFAULT_SETTINGS,
@@ -168,6 +179,23 @@ export class Repository {
         });
     });
     return result;
+  }
+
+  async importTraining(data: TrainingData): Promise<ImportResult> {
+    const result: ImportResult = { added: 0, skipped: 0 };
+    await this.db.transaction('rw', this.db.lessons, this.db.exercises, async () => {
+      await this.addMissing('lessons', data.lessons, result);
+      await this.addMissing('exercises', data.exercises, result);
+    });
+    return result;
+  }
+
+  /** Lưu giáo án. Đổi tuần hoặc nội dung thì mã đổi theo, nên bản cũ được xoá đi. */
+  async saveLesson(draft: Draft<Lesson>, previousId: string | null): Promise<void> {
+    await this.db.transaction('rw', this.db.lessons, async () => {
+      await this.save('lessons', draft);
+      if (previousId && previousId !== draft.id) await this.remove('lessons', [previousId]);
+    });
   }
 
   /** Xoá sạch dữ liệu trên máy này, kể cả vị trí đồng bộ. Không ảnh hưởng máy khác. */

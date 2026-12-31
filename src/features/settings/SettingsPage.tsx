@@ -4,7 +4,7 @@ import { Link } from 'wouter';
 import { db, repository } from '../../data';
 import { createBackup, parseBackup, restoreBackup } from '../../data/backup';
 import { newId } from '../../data/repository';
-import { formatDate, type ISODate } from '../../domain/dates';
+import { formatDate, WEEKDAYS, weekdayLong, type ISODate } from '../../domain/dates';
 import type { Shift } from '../../domain/schema';
 import { saveFile } from '../../platform/files';
 import { syncSession } from '../../sync/session';
@@ -17,11 +17,12 @@ import { describeSyncState, useSyncState } from './useSyncState';
 
 export function SettingsPage() {
   return (
-    <Page title="Cài đặt">
+    <Page title="Cài đặt" backTo="/">
       <InstallGuide />
       <DataSection />
       <RulesSection />
       <ShiftsSection />
+      <WeekFocusSection />
       <WipeSection />
       <p className="version">Sổ Boxing {__APP_VERSION__}</p>
     </Page>
@@ -42,7 +43,7 @@ function MenuLink({ href, label, detail }: { href: string; label: string; detail
 
 function DataSection() {
   const { toast, confirm } = useFeedback();
-  const { views, revenues, payrolls, attendance, today } = useAppData();
+  const { views, revenues, payrolls, attendance, lessons, exercises, today } = useAppData();
   const sync = describeSyncState(useSyncState());
 
   const run = async (task: () => Promise<void>) => {
@@ -56,7 +57,7 @@ function DataSection() {
   const exportExcel = async () => {
     const { exportWorkbook } = await import('../../excel/exportWorkbook');
     await saveFile(
-      await exportWorkbook({ views, revenues, payrolls, attendance }),
+      await exportWorkbook({ views, revenues, payrolls, attendance, lessons, exercises }),
       fileName('so-boxing', today, 'xlsx'),
     );
   };
@@ -231,6 +232,30 @@ function ShiftNameField({ shift, onSave }: { shift: Shift; onSave(name: string):
         else if (trimmed !== shift.name) onSave(trimmed);
       }}
     />
+  );
+}
+
+function WeekFocusSection() {
+  const { settings } = useAppData();
+  const [draft, setDraft] = useState(settings.weekFocus);
+  return (
+    <Section title="Nội dung tập trong tuần">
+      <div className="form">
+        <p className="hint">Quyết định giáo án nào hiện ở màn hình Hôm nay. Để trống nếu nghỉ.</p>
+        <div className="pair">
+          {WEEKDAYS.map((day) => (
+            <TextField
+              key={day}
+              label={weekdayLong(day)}
+              autoComplete="off"
+              value={draft[`${day}`] ?? ''}
+              onChange={(focus) => setDraft({ ...draft, [day]: focus })}
+              onBlur={() => void repository.updateSettings({ weekFocus: draft })}
+            />
+          ))}
+        </div>
+      </div>
+    </Section>
   );
 }
 

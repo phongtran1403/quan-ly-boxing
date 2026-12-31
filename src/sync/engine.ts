@@ -1,5 +1,5 @@
 import { liveQuery, type Subscription } from 'dexie';
-import type { AppDatabase } from '../data/db';
+import { SYNC_CURSOR_KEY, type AppDatabase } from '../data/db';
 import { recordSchemas, TABLE_NAMES, type AnyRecord, type TableName } from '../domain/schema';
 
 /** Một bản ghi trên máy chủ. `data` là toàn bộ bản ghi, trừ cờ `dirty` chỉ có nghĩa trong máy. */
@@ -31,7 +31,6 @@ export type SyncStatus =
   | { state: 'offline'; count: number }
   | { state: 'error'; message: string };
 
-const CURSOR_KEY = 'sync.cursor';
 const ACCOUNT_KEY = 'sync.account';
 /** Đọc chồng lại một đoạn để không sót bản ghi được ghi gần như đồng thời. Đọc trùng là vô hại. */
 const CURSOR_OVERLAP_MS = 5 * 60_000;
@@ -89,7 +88,7 @@ export class SyncEngine {
   }
 
   private async subscribeRemote(): Promise<void> {
-    const cursor = Number((await this.db.meta.get(CURSOR_KEY))?.value ?? 0);
+    const cursor = Number((await this.db.meta.get(SYNC_CURSOR_KEY))?.value ?? 0);
     if (this.stopped || this.unsubscribeRemote) return;
     this.unsubscribeRemote = this.remote.subscribe(
       Math.max(0, cursor - CURSOR_OVERLAP_MS),
@@ -119,7 +118,7 @@ export class SyncEngine {
       if ((await this.db.meta.get(ACCOUNT_KEY))?.value === account) return;
       for (const name of TABLE_NAMES)
         await this.db.anyRecords(name).toCollection().modify({ dirty: 1 });
-      await this.db.meta.delete(CURSOR_KEY);
+      await this.db.meta.delete(SYNC_CURSOR_KEY);
       await this.db.meta.put({ key: ACCOUNT_KEY, value: account });
     });
   }
@@ -143,8 +142,8 @@ export class SyncEngine {
         const local = await table.get(incoming.id);
         if (!local || incoming.updatedAt >= local.updatedAt) await table.put(incoming);
       }
-      const known = Number((await this.db.meta.get(CURSOR_KEY))?.value ?? 0);
-      if (cursor > known) await this.db.meta.put({ key: CURSOR_KEY, value: cursor });
+      const known = Number((await this.db.meta.get(SYNC_CURSOR_KEY))?.value ?? 0);
+      if (cursor > known) await this.db.meta.put({ key: SYNC_CURSOR_KEY, value: cursor });
     });
   }
 

@@ -10,7 +10,7 @@ service cloud.firestore {
       function isValid() {
         let record = request.resource.data;
         return record.keys().hasOnly(['table', 'id', 'updatedAt', 'data', 'syncedAt'])
-          && record.table in ['members', 'packages', 'revenues', 'payrolls', 'attendance', 'settings']
+          && record.table in ['members', 'packages', 'revenues', 'payrolls', 'attendance', 'settings', 'lessons', 'exercises']
           && recordId == record.table + '__' + record.id
           && record.updatedAt is number
           && record.data is map

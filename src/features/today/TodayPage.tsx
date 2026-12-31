@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, MessageCircle, Plus } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, MessageCircle, Plus, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { repository } from '../../data';
@@ -20,12 +20,19 @@ import {
   type RosterGroup,
 } from '../../domain/membership';
 import { formatClock } from '../../domain/schedule';
+import {
+  focusOn,
+  formatWeek,
+  lessonId,
+  summarizeLesson,
+  trainingWeekOf,
+} from '../../domain/training';
 import { zaloLink } from '../../platform/contact';
 import { useFeedback } from '../../ui/Feedback';
 import { MemberRow, StatusText } from '../../ui/member';
 import { Page, Section } from '../../ui/Page';
+import { Picker } from '../../ui/Picker';
 import { useAppData } from '../AppData';
-import { MemberPicker } from './MemberPicker';
 
 const BIRTHDAY_WINDOW_DAYS = 7;
 
@@ -63,6 +70,11 @@ export function TodayPage() {
           >
             <ChevronRight aria-hidden />
           </button>
+          {offset === 0 && (
+            <Link href="/settings" className="icon-button on-dark" aria-label="Cài đặt">
+              <Settings aria-hidden />
+            </Link>
+          )}
         </div>
       }
     >
@@ -70,6 +82,7 @@ export function TodayPage() {
         <FirstRun />
       ) : (
         <>
+          <LessonOfDay date={date} />
           <Roster date={date} />
           {offset === 0 && (
             <>
@@ -98,6 +111,33 @@ function FirstRun() {
   );
 }
 
+/** Lối tắt tới giáo án của ngày. Chỉ hiện khi đã dùng phần giáo án. */
+function LessonOfDay({ date }: { date: ISODate }) {
+  const { lessons, settings } = useAppData();
+  const focus = focusOn(date, settings.weekFocus);
+  if (lessons.length === 0 || !focus) return null;
+  const week = trainingWeekOf(date);
+  const lesson = lessons.find((item) => item.id === lessonId(week, focus));
+  return (
+    <Section title="Giáo án" aside={formatWeek(week)}>
+      <ul className="list">
+        <li className="row">
+          <Link
+            href={lesson ? `/training/lessons/${lesson.id}` : `/training/new/${date}`}
+            className="row-main"
+          >
+            <span className="member-name">{focus}</span>
+            <span className="row-summary">
+              {lesson ? summarizeLesson(lesson.content) : 'Chưa soạn, bấm để soạn'}
+            </span>
+          </Link>
+          <ChevronRight className="row-arrow" aria-hidden />
+        </li>
+      </ul>
+    </Section>
+  );
+}
+
 function Roster({ date }: { date: ISODate }) {
   const { views, attendance, settings, today } = useAppData();
   const [picking, setPicking] = useState(false);
@@ -120,13 +160,22 @@ function Roster({ date }: { date: ISODate }) {
         <Plus aria-hidden /> Thêm người tập ngoài lịch
       </button>
       {picking && (
-        <MemberPicker
+        <Picker
           title="Ai tập ngoài lịch?"
-          views={views.filter((view) => !listed.has(view.member.id))}
+          searchLabel="Tìm theo tên"
+          items={views
+            .filter((view) => !listed.has(view.member.id))
+            // Người đang tập lên trước, người đã nghỉ xuống cuối.
+            .sort((a, b) => Number(a.member.archived) - Number(b.member.archived))
+            .map((view) => ({
+              id: view.member.id,
+              title: view.member.name,
+              detail: <StatusText view={view} />,
+            }))}
           onClose={() => setPicking(false)}
-          onPick={(view) => {
+          onPick={(memberId) => {
             setPicking(false);
-            void repository.setAttendance(date, view.member.id, true);
+            void repository.setAttendance(date, memberId, true);
           }}
         />
       )}

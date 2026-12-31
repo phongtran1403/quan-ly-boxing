@@ -18,6 +18,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppDatabase } from '../../src/data/db';
 import { Repository } from '../../src/data/repository';
+import { TABLE_NAMES } from '../../src/domain/schema';
 import { SyncEngine, type SyncStatus } from '../../src/sync/engine';
 import { createFirestoreRemote } from '../../src/sync/firestoreRemote';
 import { member } from '../unit/builders';
@@ -140,6 +141,15 @@ describe('quy tắc bảo mật', () => {
     const stranger = await signIn(newEmail(), true);
     await expect(getDoc(doc(stranger.firestore, ...path))).rejects.toThrow();
     await expect(setDoc(doc(stranger.firestore, ...path), record(20))).rejects.toThrow();
+  });
+
+  it('nhận mọi bảng của ứng dụng', async () => {
+    const { firestore, uid } = await signIn(newEmail(), true);
+    for (const table of TABLE_NAMES)
+      await setDoc(doc(firestore, 'users', uid, 'records', `${table}__m1`), {
+        ...record(10),
+        table,
+      });
   });
 
   it('chặn bản cũ đè bản mới, dữ liệu sai dạng và xoá hẳn', async () => {

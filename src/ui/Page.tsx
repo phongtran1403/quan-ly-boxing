@@ -1,6 +1,6 @@
 import { ChevronLeft } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
-import { useGoBack } from './navigation';
+import type { ReactNode } from 'react';
+import { useGoBack, useScrollMemory } from './navigation';
 
 interface PageProps {
   title: string;
@@ -13,9 +13,7 @@ interface PageProps {
 }
 
 export function Page({ title, subtitle, backTo, actions, children }: PageProps) {
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
+  useScrollMemory();
   return (
     <>
       <header className="topbar">

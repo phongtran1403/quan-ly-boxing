@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildMemberViews } from '../../src/domain/membership';
 import { DEFAULT_SETTINGS } from '../../src/domain/schema';
 import { exportWorkbook } from '../../src/excel/exportWorkbook';
-import { parseWorkbook } from '../../src/excel/parseWorkbook';
+import { parseWorkbook, type ImportData } from '../../src/excel/parseWorkbook';
 import {
   columnIndex,
   ExcelFormatError,
@@ -12,25 +12,10 @@ import {
   type Cell,
   type Sheet,
 } from '../../src/excel/readXlsx';
-import { attended, member, pack, revenue } from './builders';
+import { attended, member, pack, revenue, sheet } from './builders';
 
 const GREY = '999999';
 const GOLD = 'F1C232';
-
-type Input = Cell['value'] | Partial<Cell>;
-
-function sheet(name: string, rows: Input[][]): Sheet {
-  return {
-    name,
-    rows: rows.map((row) =>
-      row.map((input) => {
-        const cell: Partial<Cell> =
-          input !== null && typeof input === 'object' ? input : { value: input };
-        return { value: null, formula: null, isDate: false, fill: null, ...cell };
-      }),
-    ),
-  };
-}
 
 /** Ngày → số thứ tự ngày của Excel. */
 function serial(date: string): Partial<Cell> {
@@ -38,6 +23,12 @@ function serial(date: string): Partial<Cell> {
     value: (Date.parse(`${date}T00:00:00Z`) - Date.UTC(1899, 11, 30)) / 86_400_000,
     isDate: true,
   };
+}
+
+function parseCustomers(sheets: Sheet[]): ImportData {
+  const data = parseWorkbook(sheets);
+  if (!data) throw new Error('Không đọc được danh sách học viên.');
+  return data;
 }
 
 const HEADER = [
@@ -173,7 +164,7 @@ const SHIFT = sheet('Ca lỡ 17h30- 18h45', [
 ]);
 
 describe('nhập từ Excel', () => {
-  const data = parseWorkbook([MEMBERS, COMMISSION, SHIFT]);
+  const data = parseCustomers([MEMBERS, COMMISSION, SHIFT]);
 
   it('đọc học viên, gộp người đóng tiền nhiều lần', () => {
     expect(
@@ -244,14 +235,14 @@ describe('nhập từ Excel', () => {
   });
 
   it('nhập lại cùng một file cho ra cùng mã bản ghi', () => {
-    const again = parseWorkbook([MEMBERS, COMMISSION, SHIFT]);
+    const again = parseCustomers([MEMBERS, COMMISSION, SHIFT]);
     expect(again).toEqual(data);
     const ids = [...data.members, ...data.packages, ...data.revenues].map((item) => item.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('báo lỗi rõ ràng khi chọn nhầm file', () => {
-    expect(() => parseWorkbook([sheet('Khác', [['Cột lạ']])])).toThrow(ExcelFormatError);
+    expect(parseWorkbook([sheet('Khác', [['Cột lạ']])])).toBeNull();
     expect(() => readXlsx(strToU8('không phải excel'))).toThrow(ExcelFormatError);
     expect(() => readXlsx(zipSync({ 'a.xml': strToU8('<a/>') }))).toThrow(ExcelFormatError);
   });
@@ -283,16 +274,42 @@ describe('xuất Excel', () => {
     ];
     const attendance = [attended('2026-12-02', 'a')];
     const views = buildMemberViews(members, packages, attendance, '2026-12-30', DEFAULT_SETTINGS);
-    const blob = await exportWorkbook({ views, revenues: [revenue()], payrolls: [], attendance });
+    const blob = await exportWorkbook({
+      views,
+      revenues: [revenue()],
+      payrolls: [],
+      attendance,
+      lessons: [
+        {
+          id: '2026-12_5_sucmanh',
+          month: '2026-12',
+          week: 5,
+          focus: 'Sức mạnh',
+          content: '* Vòng tạ\n1. giật tạ',
+          order: 0,
+          updatedAt: 1,
+          deleted: 0,
+          dirty: 0,
+        },
+      ],
+      exercises: [],
+    });
     const sheets = readXlsx(new Uint8Array(await blob.arrayBuffer()));
     expect(sheets.map((item) => item.name)).toEqual([
       'Danh sách học viên',
       'Doanh thu từng tháng',
       'Tổng kết hoa hồng',
       'Điểm danh',
+      'Giáo án',
+      'Thư viện bài tập',
+    ]);
+    expect(sheets[4]?.rows[1]?.map((cell) => cell?.value)).toEqual([
+      'Tuần 5 tháng 12/2026',
+      'Sức mạnh',
+      '* Vòng tạ\n1. giật tạ',
     ]);
 
-    const data = parseWorkbook(sheets);
+    const data = parseCustomers(sheets);
     expect(
       data.members.map((item) => [item.name, item.phone, item.birthday, item.archived]),
     ).toEqual([

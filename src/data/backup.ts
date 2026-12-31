@@ -16,6 +16,9 @@ const backupSchema = z.object({
     payrolls: z.array(recordSchemas.payrolls),
     attendance: z.array(recordSchemas.attendance),
     settings: z.array(recordSchemas.settings),
+    // Bản sao lưu tạo trước khi có phần giáo án không có hai bảng này.
+    lessons: z.array(recordSchemas.lessons).optional(),
+    exercises: z.array(recordSchemas.exercises).optional(),
   }),
 });
 export type Backup = z.infer<typeof backupSchema>;
@@ -45,14 +48,18 @@ export function parseBackup(text: string): Backup {
   }
 }
 
-/** Đưa dữ liệu về đúng như bản sao lưu: ghi đè bản ghi có trong file, xoá bản ghi không có. */
+/**
+ * Đưa dữ liệu về đúng như bản sao lưu: ghi đè bản ghi có trong file, xoá bản ghi không có.
+ * Bảng không có trong file thì giữ nguyên.
+ */
 export async function restoreBackup(db: AppDatabase, backup: Backup): Promise<void> {
   await db.transaction('rw', TABLE_NAMES, async () => {
     for (const name of TABLE_NAMES) {
+      const restored: AnyRecord[] | undefined = backup.tables[name];
+      if (!restored) continue;
       const table = db.anyRecords(name);
       const current = new Map((await table.toArray()).map((record) => [record.id, record]));
       const stamp = (id: string) => Math.max(Date.now(), (current.get(id)?.updatedAt ?? 0) + 1);
-      const restored: AnyRecord[] = backup.tables[name];
       const kept = new Set(restored.map((record) => record.id));
       await table.bulkPut(
         restored.map((record) => ({

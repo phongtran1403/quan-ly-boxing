@@ -3,18 +3,26 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { repository } from '../../data';
 import { summarizeMonth } from '../../domain/commission';
-import { formatMonth } from '../../domain/dates';
+import { formatMonth, today } from '../../domain/dates';
 import { formatMoney } from '../../domain/money';
+import { EXERCISE_KINDS, formatWeek, groupByWeek } from '../../domain/training';
+import type { TrainingData } from '../../excel/parseTraining';
 import type { ImportData } from '../../excel/parseWorkbook';
 import { useFeedback } from '../../ui/Feedback';
 import { Page, Section } from '../../ui/Page';
+
+/** Một file có thể là sổ khách hàng, file giáo án, hoặc gồm cả hai. */
+interface FileContent {
+  customers: ImportData | null;
+  training: TrainingData | null;
+}
 
 const XLSX_TYPES = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export function ImportPage() {
   const { toast } = useFeedback();
   const [, navigate] = useLocation();
-  const [data, setData] = useState<ImportData | null>(null);
+  const [data, setData] = useState<FileContent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -23,11 +31,19 @@ export function ImportPage() {
     setError(null);
     setData(null);
     try {
-      const [{ readXlsx }, { parseWorkbook }] = await Promise.all([
+      const [{ readXlsx }, { parseWorkbook }, { parseTraining }] = await Promise.all([
         import('../../excel/readXlsx'),
         import('../../excel/parseWorkbook'),
+        import('../../excel/parseTraining'),
       ]);
-      setData(parseWorkbook(readXlsx(new Uint8Array(await file.arrayBuffer()))));
+      const sheets = readXlsx(new Uint8Array(await file.arrayBuffer()));
+      const customers = parseWorkbook(sheets);
+      const training = parseTraining(sheets, today());
+      if (customers || training) setData({ customers, training });
+      else
+        setError(
+          'Không tìm thấy cột "Tên khách hàng", giáo án theo tuần hay bảng bài tập nào trong file này.',
+        );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không đọc được file này.');
     } finally {
@@ -35,21 +51,26 @@ export function ImportPage() {
     }
   };
 
-  const save = async (source: ImportData) => {
+  const save = async ({ customers, training }: FileContent) => {
     setIsBusy(true);
-    const { added, skipped } = await repository.importData(source);
+    const results = [
+      customers && (await repository.importData(customers)),
+      training && (await repository.importTraining(training)),
+    ].filter((result) => result !== null);
+    const added = results.reduce((sum, result) => sum + result.added, 0);
+    const skipped = results.reduce((sum, result) => sum + result.skipped, 0);
     toast(
       skipped > 0 ? `Đã thêm ${added} mục, bỏ qua ${skipped} mục có sẵn.` : `Đã nhập ${added} mục.`,
     );
-    navigate('/', { replace: true });
+    navigate(customers ? '/' : '/training', { replace: true });
   };
 
   return (
     <Page title="Nhập từ Excel" backTo="/settings">
       <p className="lead">
-        Chọn file .xlsx có cột "Tên khách hàng" ở dòng đầu. Sheet hoa hồng và sheet ca tập được đọc
-        cùng lúc. File Excel chỉ được đọc trên máy này. Nếu đã bật đồng bộ, dữ liệu nhập vào sẽ lên
-        Firebase của bạn như mọi dữ liệu khác.
+        Chọn sổ khách hàng (có cột "Tên khách hàng") hoặc file giáo án và bài tập, dạng .xlsx. File
+        Excel chỉ được đọc trên máy này. Nếu đã bật đồng bộ, dữ liệu nhập vào sẽ lên Firebase của
+        bạn như mọi dữ liệu khác.
       </p>
       <label className="button primary file-button">
         <FileSpreadsheet aria-hidden />
@@ -70,12 +91,29 @@ export function ImportPage() {
           {error}
         </p>
       )}
-      {data && <Preview data={data} isBusy={isBusy} onSave={() => void save(data)} />}
+      {data && (
+        <>
+          {data.customers && <CustomersPreview data={data.customers} />}
+          {data.training && <TrainingPreview data={data.training} />}
+          <Warnings
+            items={[...(data.customers?.warnings ?? []), ...(data.training?.warnings ?? [])]}
+          />
+          <button
+            type="button"
+            className="button primary"
+            disabled={isBusy}
+            onClick={() => void save(data)}
+          >
+            Nhập vào sổ
+          </button>
+          <p className="hint">Những gì đã có trong sổ được giữ nguyên, không bị ghi đè.</p>
+        </>
+      )}
     </Page>
   );
 }
 
-function Preview({ data, isBusy, onSave }: { data: ImportData; isBusy: boolean; onSave(): void }) {
+function CustomersPreview({ data }: { data: ImportData }) {
   const active = data.members.filter((member) => !member.archived).length;
   return (
     <>
@@ -118,20 +156,55 @@ function Preview({ data, isBusy, onSave }: { data: ImportData; isBusy: boolean; 
           </dl>
         </Section>
       )}
-
-      {data.warnings.length > 0 && (
-        <Section title="Chỗ cần xem lại" aside={`${data.warnings.length} chỗ`}>
-          <ul className="warnings">
-            {data.warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      <button type="button" className="button primary" disabled={isBusy} onClick={onSave}>
-        Nhập vào sổ
-      </button>
-      <p className="hint">Người và khoản thu đã có trong sổ được giữ nguyên, không bị ghi đè.</p>
     </>
+  );
+}
+
+function TrainingPreview({ data }: { data: TrainingData }) {
+  const weeks = groupByWeek(data.lessons);
+  const newest = weeks[0];
+  const oldest = weeks.at(-1);
+  return (
+    <Section title="Giáo án và bài tập trong file">
+      <dl className="facts">
+        {newest && oldest && (
+          <>
+            <div>
+              <dt>Giáo án</dt>
+              <dd>
+                {data.lessons.length} bài, {weeks.length} tuần
+              </dd>
+            </div>
+            <div>
+              <dt>Từ</dt>
+              <dd>{formatWeek(oldest)}</dd>
+            </div>
+            <div>
+              <dt>Đến</dt>
+              <dd>{formatWeek(newest)}</dd>
+            </div>
+          </>
+        )}
+        {[...Map.groupBy(data.exercises, (item) => item.kind)].map(([kind, items]) => (
+          <div key={kind}>
+            <dt>{EXERCISE_KINDS[kind]}</dt>
+            <dd>{items.length}</dd>
+          </div>
+        ))}
+      </dl>
+    </Section>
+  );
+}
+
+function Warnings({ items }: { items: readonly string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <Section title="Chỗ cần xem lại" aside={`${items.length} chỗ`}>
+      <ul className="warnings">
+        {items.map((warning) => (
+          <li key={warning}>{warning}</li>
+        ))}
+      </ul>
+    </Section>
   );
 }

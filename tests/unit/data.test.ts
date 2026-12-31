@@ -1,11 +1,13 @@
+import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackupFormatError, createBackup, parseBackup, restoreBackup } from '../../src/data/backup';
-import { AppDatabase } from '../../src/data/db';
+import { AppDatabase, SYNC_CURSOR_KEY } from '../../src/data/db';
 import { Repository } from '../../src/data/repository';
 import {
   DEFAULT_SETTINGS,
   SETTINGS_ID,
   type Draft,
+  type Lesson,
   type Member,
   type Package,
 } from '../../src/domain/schema';
@@ -102,6 +104,66 @@ describe('nhập Excel vào kho', () => {
     await repository.removeMember('m1');
     expect(await repository.importData(data)).toEqual({ added: 2, skipped: 0 });
     expect((await db.members.get('m1'))?.deleted).toBe(0);
+  });
+});
+
+describe('giáo án và bài tập', () => {
+  const draft = (week: number, content: string): Draft<Lesson> => ({
+    id: `2026-12_${week}_sucmanh`,
+    month: '2026-12',
+    week,
+    focus: 'Sức mạnh',
+    content,
+    order: 0,
+  });
+
+  it('chuyển giáo án sang tuần khác không để lại bản cũ', async () => {
+    await repository.saveLesson(draft(4, 'bài'), null);
+    await repository.saveLesson(draft(5, 'bài'), '2026-12_4_sucmanh');
+    const kept = (await db.lessons.toArray()).filter((item) => !item.deleted);
+    expect(kept.map((item) => item.week)).toEqual([5]);
+  });
+
+  it('nhập lại file không đè giáo án đã sửa', async () => {
+    const data = { lessons: [draft(4, 'trong file')], exercises: [], warnings: [] };
+    expect(await repository.importTraining(data)).toEqual({ added: 1, skipped: 0 });
+    await repository.saveLesson(draft(4, 'đã sửa'), '2026-12_4_sucmanh');
+    expect(await repository.importTraining(data)).toEqual({ added: 0, skipped: 1 });
+    expect((await db.lessons.get('2026-12_4_sucmanh'))?.content).toBe('đã sửa');
+  });
+});
+
+describe('nâng cấp từ bản chưa có giáo án', () => {
+  it('giữ dữ liệu cũ và đọc lại máy chủ từ đầu', async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    const old = new Dexie(name);
+    old.version(1).stores({ members: 'id, dirty', meta: 'key' });
+    await old.table('members').put(member());
+    await old.table('meta').put({ key: SYNC_CURSOR_KEY, value: 123 });
+    old.close();
+
+    const upgraded = new AppDatabase(name);
+    expect((await upgraded.members.get('m1'))?.name).toBe('Em Thử');
+    expect(await upgraded.meta.get(SYNC_CURSOR_KEY)).toBeUndefined();
+    expect(await upgraded.lessons.count()).toBe(0);
+    await upgraded.delete();
+  });
+
+  it('khôi phục bản sao lưu cũ không xoá giáo án đang có', async () => {
+    const { lessons: _l, exercises: _e, ...tables } = JSON.parse(await createBackup(db)).tables;
+    const old = parseBackup(
+      JSON.stringify({ format: 'so-boxing-backup', version: 1, createdAt: '2026-12-30', tables }),
+    );
+    await repository.save('lessons', {
+      id: '2026-12_5_tocdo',
+      month: '2026-12',
+      week: 5,
+      focus: 'Tốc độ',
+      content: 'bài',
+      order: 1,
+    });
+    await restoreBackup(db, old);
+    expect((await db.lessons.get('2026-12_5_tocdo'))?.deleted).toBe(0);
   });
 });
 

@@ -7,6 +7,8 @@ import { z } from 'zod';
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const monthKey = z.string().regex(/^\d{4}-\d{2}$/);
 const clock = z.string().regex(/^\d{2}:\d{2}$/);
+/** '2'…'7' là thứ hai…thứ bảy, '8' là chủ nhật. */
+const weekdayKey = z.enum(['2', '3', '4', '5', '6', '7', '8']);
 
 /** Thông tin kỹ thuật mọi bản ghi đều có, phục vụ đồng bộ. */
 const base = z.object({
@@ -23,8 +25,8 @@ export const memberSchema = base.extend({
   name: z.string().min(1),
   phone: z.string(),
   birthday: isoDate.nullable(),
-  /** Thứ → giờ tập. Khoá '2'…'7' là thứ hai…thứ bảy, '8' là chủ nhật. */
-  schedule: z.partialRecord(z.enum(['2', '3', '4', '5', '6', '7', '8']), clock),
+  /** Thứ → giờ tập. */
+  schedule: z.partialRecord(weekdayKey, clock),
   /** Lịch không quy về thứ/giờ được, ví dụ "3 buổi linh hoạt". */
   scheduleNote: z.string(),
   goal: z.string(),
@@ -76,6 +78,30 @@ export const attendanceSchema = base.extend({
   memberId: z.string(),
 });
 
+/** Giáo án một buổi: mỗi tuần dạy có một bản cho từng nội dung. `id` dựng từ tuần và nội dung. */
+export const lessonSchema = base.extend({
+  month: monthKey,
+  /** Tuần thứ mấy của tháng. */
+  week: z.number().int().min(1).max(6),
+  /** Nội dung buổi tập, ví dụ "Sức mạnh". */
+  focus: z.string().min(1),
+  content: z.string(),
+  /** Thứ tự trong tuần. */
+  order: z.number(),
+});
+
+/** Một mục trong thư viện bài tập. */
+export const exerciseSchema = base.extend({
+  kind: z.enum(['technique', 'combo', 'pair', 'trio', 'strength', 'stretch', 'guide']),
+  title: z.string().min(1),
+  /** Nhóm trong loại: "Phòng thủ chủ động", "Vai"… */
+  group: z.string(),
+  equipment: z.string(),
+  level: z.enum(['', 'easy', 'medium', 'hard']),
+  description: z.string(),
+  order: z.number(),
+});
+
 export const shiftSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
@@ -83,12 +109,23 @@ export const shiftSchema = z.object({
   end: clock,
 });
 
+const DEFAULT_WEEK_FOCUS = {
+  '2': 'Sức mạnh',
+  '3': 'Tốc độ',
+  '4': 'Kỹ thuật',
+  '5': 'Sức mạnh',
+  '6': 'Tốc độ',
+  '7': 'Kỹ thuật',
+};
+
 export const settingsSchema = base.extend({
   defaultRate: z.number().min(0).max(1),
   /** Báo sắp hết hạn khi còn ≤ số ngày / số buổi này. */
   warnDays: z.number().int().min(0),
   warnSessions: z.number().int().min(0),
   shifts: z.array(shiftSchema),
+  /** Thứ → nội dung tập. Cài đặt lưu từ bản cũ chưa có mục này. */
+  weekFocus: z.partialRecord(weekdayKey, z.string()).default(DEFAULT_WEEK_FOCUS),
 });
 
 export type Member = z.infer<typeof memberSchema>;
@@ -96,6 +133,8 @@ export type Package = z.infer<typeof packageSchema>;
 export type Revenue = z.infer<typeof revenueSchema>;
 export type Payroll = z.infer<typeof payrollSchema>;
 export type Attendance = z.infer<typeof attendanceSchema>;
+export type Lesson = z.infer<typeof lessonSchema>;
+export type Exercise = z.infer<typeof exerciseSchema>;
 export type Shift = z.infer<typeof shiftSchema>;
 export type Settings = z.infer<typeof settingsSchema>;
 export type Schedule = Member['schedule'];
@@ -107,6 +146,8 @@ export const recordSchemas = {
   payrolls: payrollSchema,
   attendance: attendanceSchema,
   settings: settingsSchema,
+  lessons: lessonSchema,
+  exercises: exerciseSchema,
 } as const;
 
 export type TableName = keyof typeof recordSchemas;
@@ -119,6 +160,8 @@ export interface RecordTypes {
   payrolls: Payroll;
   attendance: Attendance;
   settings: Settings;
+  lessons: Lesson;
+  exercises: Exercise;
 }
 export type AnyRecord = RecordTypes[TableName];
 
@@ -136,6 +179,7 @@ export const DEFAULT_SETTINGS: Draft<Settings> = {
     { id: 'ca-lo', name: 'Ca lỡ', start: '17:30', end: '18:45' },
     { id: 'ca-toi', name: 'Ca tối', start: '19:00', end: '20:15' },
   ],
+  weekFocus: DEFAULT_WEEK_FOCUS,
 };
 
 export function attendanceId(date: string, memberId: string): string {

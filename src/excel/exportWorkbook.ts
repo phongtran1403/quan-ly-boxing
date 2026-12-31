@@ -3,13 +3,16 @@ import { commissionOf, monthsWithRevenue, summarizeMonth } from '../domain/commi
 import { formatMonth, type ISODate } from '../domain/dates';
 import type { MemberView } from '../domain/membership';
 import { formatSchedule } from '../domain/schedule';
-import type { Attendance, Payroll, Revenue } from '../domain/schema';
+import type { Attendance, Exercise, Lesson, Payroll, Revenue } from '../domain/schema';
+import { EXERCISE_KINDS, formatWeek, groupByWeek, LEVELS } from '../domain/training';
 
 export interface ExportSource {
   views: readonly MemberView[];
   revenues: readonly Revenue[];
   payrolls: readonly Payroll[];
   attendance: readonly Attendance[];
+  lessons: readonly Lesson[];
+  exercises: readonly Exercise[];
 }
 
 const HEADER_FILL = '#FFE08A';
@@ -143,11 +146,54 @@ function attendanceSheet(attendance: readonly Attendance[], views: readonly Memb
   };
 }
 
+function wrapped(value: string) {
+  return value ? { value, type: String, wrap: true, alignVertical: 'top' as const } : null;
+}
+
+function lessonSheet(lessons: readonly Lesson[]) {
+  return {
+    sheet: 'Giáo án',
+    stickyRowsCount: 1,
+    columns: [20, 16, 80].map((width) => ({ width })),
+    data: [
+      header(['Tuần', 'Nội dung', 'Giáo án']),
+      ...groupByWeek(lessons).flatMap((week) =>
+        week.lessons.map((lesson) => [
+          wrapped(formatWeek(week)),
+          wrapped(lesson.focus),
+          wrapped(lesson.content),
+        ]),
+      ),
+    ],
+  };
+}
+
+function exerciseSheet(exercises: readonly Exercise[]) {
+  return {
+    sheet: 'Thư viện bài tập',
+    stickyRowsCount: 1,
+    columns: [14, 28, 48, 22, 12, 64].map((width) => ({ width })),
+    data: [
+      header(['Loại', 'Nhóm', 'Tên bài', 'Dụng cụ', 'Mức độ', 'Cách tập']),
+      ...exercises.map((item) => [
+        wrapped(EXERCISE_KINDS[item.kind]),
+        wrapped(item.group),
+        wrapped(item.title),
+        wrapped(item.equipment),
+        wrapped(item.level && LEVELS[item.level]),
+        wrapped(item.description),
+      ]),
+    ],
+  };
+}
+
 export async function exportWorkbook(source: ExportSource): Promise<Blob> {
   return writeExcelFile([
     memberSheet(source.views),
     revenueSheet(source.revenues),
     summarySheet(source.revenues, source.payrolls),
     attendanceSheet(source.attendance, source.views),
+    lessonSheet(source.lessons),
+    exerciseSheet(source.exercises),
   ]).toBlob();
 }

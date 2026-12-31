@@ -1,5 +1,6 @@
 import type { Attendance, Member, Package, Revenue } from '../../src/domain/schema';
 import { attendanceId } from '../../src/domain/schema';
+import type { Cell, Sheet } from '../../src/excel/readXlsx';
 
 const meta = { updatedAt: 1, deleted: 0, dirty: 0 } as const;
 
@@ -53,5 +54,21 @@ export function revenue(patch: Partial<Revenue> = {}): Revenue {
     note: '',
     order: 0,
     ...patch,
+  };
+}
+
+/** Ô của sheet giả: chỉ cần ghi giá trị, hoặc các thuộc tính khác mặc định. */
+type Input = Cell['value'] | Partial<Cell>;
+
+export function sheet(name: string, rows: Input[][]): Sheet {
+  return {
+    name,
+    rows: rows.map((row) =>
+      row.map((input) => {
+        const cell: Partial<Cell> =
+          input !== null && typeof input === 'object' ? input : { value: input };
+        return { value: null, formula: null, isDate: false, fill: null, ...cell };
+      }),
+    ),
   };
 }

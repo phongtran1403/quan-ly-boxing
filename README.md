@@ -1,6 +1,6 @@
 # Sổ Boxing
 
-Ứng dụng điện thoại quản lý học viên lớp boxing: gói tập, điểm danh, lịch ca, doanh thu và hoa hồng. Thay cho file Excel "Quản lý khách hàng boxing" và đọc được chính file đó.
+Ứng dụng điện thoại quản lý lớp boxing: gói tập, điểm danh, giáo án, bài tập, lịch ca, doanh thu và hoa hồng. Thay cho hai file Excel "Quản lý khách hàng boxing" và "Boxing", và đọc được chính hai file đó.
 
 - **Miễn phí hoàn toàn**: mã nguồn, nơi chạy (GitHub Pages) và đồng bộ (Firebase gói Spark) đều không mất phí và không cần thẻ.
 - **Chạy trên iPhone và Android**, cài thẳng từ trình duyệt, không qua App Store hay CH Play.
@@ -27,25 +27,36 @@
 | iPhone  | Mở địa chỉ trên bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính** → **Thêm**. Sau đó mở Sổ Boxing từ màn hình chính rồi mới nhập dữ liệu. |
 | Android | Mở địa chỉ trên bằng **Chrome** → **Cài đặt → Cài Sổ Boxing** trong ứng dụng, hoặc nút **⋮** → **Cài đặt ứng dụng**.                              |
 
+**Cài đặt** mở bằng nút bánh răng ở góc trên màn hình **Hôm nay**.
+
 > Trên iPhone, trang mở trong Safari và ứng dụng ngoài màn hình chính cất dữ liệu ở hai nơi riêng. Hãy luôn dùng ứng dụng ngoài màn hình chính.
 
 ### Đưa dữ liệu Excel vào
 
 1. Lưu file `.xlsx` vào điện thoại (từ Google Trang tính: **Tệp → Tải xuống → Microsoft Excel**).
 2. Trong ứng dụng: **Cài đặt → Nhập từ Excel → Chọn file Excel**.
-3. Đối chiếu số hoa hồng từng tháng và đọc mục **Chỗ cần xem lại**, rồi bấm **Nhập vào sổ**.
+3. Đối chiếu các con số và đọc mục **Chỗ cần xem lại**, rồi bấm **Nhập vào sổ**.
 
-File Excel chỉ được đọc trên máy. Nếu đã bật đồng bộ, dữ liệu nhập vào sẽ lên Firebase của bạn như mọi dữ liệu khác. Nhập lại lần nữa chỉ thêm dòng mới, không đè lên những gì đã sửa trong ứng dụng.
+Sổ khách hàng và file giáo án nhập ở cùng một chỗ, ứng dụng tự nhận ra loại file. File Excel chỉ được đọc trên máy. Nếu đã bật đồng bộ, dữ liệu nhập vào sẽ lên Firebase của bạn như mọi dữ liệu khác. Nhập lại lần nữa chỉ thêm dòng mới, không đè lên những gì đã sửa trong ứng dụng.
 
 ### Năm màn hình
 
-| Màn hình      | Dùng để                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------ |
-| **Hôm nay**   | Điểm danh theo ca bằng một chạm, xem ai cần đóng tiền, nhắc qua Zalo, sinh nhật trong 7 ngày tới |
-| **Học viên**  | Tìm theo tên không dấu hoặc số điện thoại, xem hồ sơ, gia hạn, chuyển sang Đã nghỉ               |
-| **Lịch tuần** | Bảng từng ca, tổng số người theo thứ                                                             |
-| **Hoa hồng**  | Doanh thu và hoa hồng từng tháng, ngày công, khoản cộng/trừ, đánh dấu đã nhận                    |
-| **Cài đặt**   | Đồng bộ, nhập/xuất Excel, sao lưu, tỉ lệ hoa hồng, ngưỡng báo hết hạn, giờ các ca                |
+| Màn hình      | Dùng để                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Hôm nay**   | Giáo án của ngày, điểm danh theo ca bằng một chạm, xem ai cần đóng tiền, nhắc qua Zalo, sinh nhật trong 7 ngày tới |
+| **Học viên**  | Tìm theo tên không dấu hoặc số điện thoại, xem hồ sơ, gia hạn, chuyển sang Đã nghỉ                                 |
+| **Giáo án**   | Giáo án từng tuần và thư viện bài tập (xem mục dưới)                                                               |
+| **Lịch tuần** | Bảng từng ca, tổng số người theo thứ                                                                               |
+| **Hoa hồng**  | Doanh thu và hoa hồng từng tháng, ngày công, khoản cộng/trừ, đánh dấu đã nhận                                      |
+
+**Cài đặt** (nút bánh răng ở **Hôm nay**): đồng bộ, nhập/xuất Excel, sao lưu, tỉ lệ hoa hồng, ngưỡng báo hết hạn, giờ các ca, nội dung tập theo từng thứ.
+
+### Giáo án và bài tập
+
+- **Giáo án tuần**: mỗi tuần có một bản cho từng nội dung (Sức mạnh, Tốc độ, Kỹ thuật). Màn hình **Hôm nay** mở sẵn bản của ngày đang xem; chưa soạn thì bấm vào để soạn.
+- **Soạn giáo án**: gõ chữ tự do. Đầu dòng gõ `*` để mở phần mới, `-` hoặc `1.` cho từng bài, `+` cho ý con. Nút **Chèn bài từ thư viện** thêm bài có sẵn vào cuối.
+- **Dùng lại cho tuần khác**: chép một giáo án cũ sang tuần trống gần nhất rồi sửa tiếp.
+- **Thư viện bài tập**: Technique, Combo, Tập cặp 2, Tập cặp 3, Sức mạnh, Giãn cặp và Ghi chú (khung buổi tập, lưu ý đấu tập, lớp trẻ con). Tìm không cần gõ dấu, lọc theo độ khó hoặc dụng cụ.
 
 ### Giữ an toàn dữ liệu
 
@@ -69,14 +80,14 @@ Khi **chưa** bật đồng bộ, dữ liệu chỉ có trên một máy: mất 
 
 ### 2.2. Đồng bộ nhiều máy
 
-**Đã làm ngày 31/12/2026** cho dự án Firebase `so-boxing` (gói Spark, Firestore bản Standard đặt tại Singapore, đăng nhập bằng email và mật khẩu, quy tắc giống hệt [`firestore.rules`](firestore.rules)). Trang quản lý: [console.firebase.google.com/project/so-boxing](https://console.firebase.google.com/project/so-boxing).
+**Đã làm ngày 31/12/2026** cho dự án Firebase `so-boxing` (gói Spark, Firestore bản Standard đặt tại Singapore, đăng nhập bằng email và mật khẩu). Trang quản lý: [console.firebase.google.com/project/so-boxing](https://console.firebase.google.com/project/so-boxing).
 
 Các bước dưới đây để dựng lại từ đầu khi cần. Làm một lần trên máy tính, dùng gói **Spark** miễn phí.
 
 1. Vào [console.firebase.google.com](https://console.firebase.google.com), bấm **Add project** và tạo dự án. Không cần bật Google Analytics.
 2. **Security → Authentication → Sign-in method**: bật **Email/password**, bấm **Save**.
 3. **Databases & Storage → Firestore → Create database**: chọn bản Standard, vị trí `asia-southeast1` (Singapore), chọn **Production mode**, bấm **Create**.
-4. Trong Firestore mở tab **Rules**, thay toàn bộ nội dung bằng file [`firestore.rules`](firestore.rules) của dự án, bấm **Publish**. Thiếu bước này đồng bộ sẽ báo "Firebase từ chối truy cập".
+4. Trong Firestore mở tab **Rules**, thay toàn bộ nội dung bằng file [`firestore.rules`](firestore.rules) của dự án, bấm **Publish**. Thiếu bước này đồng bộ sẽ báo "Firebase từ chối truy cập". GitHub không tự đưa quy tắc lên Firebase: **mỗi lần `firestore.rules` đổi phải làm lại bước này** (bản 1.1.0 thêm hai bảng `lessons` và `exercises`).
 5. **Project settings → Your apps → Web (`</>`)**: đăng ký một ứng dụng, chép đoạn `const firebaseConfig = {…}`.
 
 Trên điện thoại thứ nhất: **Cài đặt → Đồng bộ nhiều máy**, dán đoạn vừa chép, bấm **Kết nối**, nhập email và mật khẩu rồi bấm **Tạo tài khoản mới**.
@@ -141,16 +152,18 @@ Ba quy tắc giữ cho mã dễ bảo trì:
 
 ```
 src/
-  domain/       Nghiệp vụ: ngày tháng, lịch tập, hạn gói, hoa hồng, lược đồ (schema.ts)
+  domain/       Nghiệp vụ: ngày tháng, lịch tập, hạn gói, hoa hồng, giáo án, lược đồ (schema.ts)
   data/         IndexedDB (db.ts), thao tác ghi (repository.ts), sao lưu (backup.ts)
-  excel/        Đọc .xlsx (readXlsx), hiểu nội dung (parseWorkbook), xuất file (exportWorkbook)
+  excel/        Đọc .xlsx (readXlsx), hiểu sổ khách hàng (parseWorkbook) và file giáo án
+                (parseTraining), xuất file (exportWorkbook)
   sync/         Bộ máy đồng bộ (engine), nối Firestore (firestoreRemote), đăng nhập (session)
-  features/     Màn hình: today, members, schedule, income, settings; AppData.tsx cấp dữ liệu
-  ui/           Thành phần dùng chung: khung trang, ô nhập, thông báo
+  features/     Màn hình: today, members, training, schedule, income, settings;
+                AppData.tsx cấp dữ liệu
+  ui/           Thành phần dùng chung: khung trang, ô nhập, hộp chọn, thông báo
   platform/     Việc riêng của điện thoại: cài đặt, chia sẻ file, gọi/Zalo/SMS
   styles/       app.css, gồm bảng màu sáng/tối ở đầu file
 tests/
-  unit/         Nghiệp vụ, kho dữ liệu, Excel, đồng bộ với máy chủ giả
+  unit/         Nghiệp vụ, giáo án, kho dữ liệu, Excel, đồng bộ với máy chủ giả
   e2e/          Luồng thật trên Chrome, gồm mất mạng và cập nhật phiên bản
   emulator/     Đồng bộ và quy tắc bảo mật với Firebase giả lập
 firestore.rules Quy tắc bảo mật của máy chủ đồng bộ
@@ -160,14 +173,16 @@ firestore.rules Quy tắc bảo mật của máy chủ đồng bộ
 
 Khai báo tại `src/domain/schema.ts`.
 
-| Bảng         | Một bản ghi là              | Trường chính                                                                       |
-| ------------ | --------------------------- | ---------------------------------------------------------------------------------- |
-| `members`    | Một học viên                | `name`, `phone`, `birthday`, `schedule` (thứ → giờ), `starred`, `archived`         |
-| `packages`   | Một lần đóng tiền           | `memberId`, `paidOn`, `endOn`, `totalSessions`, `usedBefore`, `amount`, `discount` |
-| `revenues`   | Một dòng doanh thu          | `month`, `payer`, `amount`, `rate`, `memberId?`, `packageId?`                      |
-| `payrolls`   | Chốt hoa hồng một tháng     | `id` = tháng, `workedDays/totalDays`, `adjustments[]`, `paid`                      |
-| `attendance` | Một lượt có mặt             | `id` = `<ngày>_<mã học viên>`, `date`, `memberId`                                  |
-| `settings`   | Quy định của lớp (một dòng) | `defaultRate`, `warnDays`, `warnSessions`, `shifts[]`                              |
+| Bảng         | Một bản ghi là                          | Trường chính                                                                        |
+| ------------ | --------------------------------------- | ----------------------------------------------------------------------------------- |
+| `members`    | Một học viên                            | `name`, `phone`, `birthday`, `schedule` (thứ → giờ), `starred`, `archived`          |
+| `packages`   | Một lần đóng tiền                       | `memberId`, `paidOn`, `endOn`, `totalSessions`, `usedBefore`, `amount`, `discount`  |
+| `revenues`   | Một dòng doanh thu                      | `month`, `payer`, `amount`, `rate`, `memberId?`, `packageId?`                       |
+| `payrolls`   | Chốt hoa hồng một tháng                 | `id` = tháng, `workedDays/totalDays`, `adjustments[]`, `paid`                       |
+| `attendance` | Một lượt có mặt                         | `id` = `<ngày>_<mã học viên>`, `date`, `memberId`                                   |
+| `settings`   | Quy định của lớp (một dòng)             | `defaultRate`, `warnDays`, `warnSessions`, `shifts[]`, `weekFocus` (thứ → nội dung) |
+| `lessons`    | Giáo án của một nội dung trong một tuần | `id` = `<tháng>_<tuần>_<nội dung>`, `month`, `week`, `focus`, `content`             |
+| `exercises`  | Một mục trong thư viện                  | `kind`, `title`, `group`, `equipment`, `level`, `description`                       |
 
 Mọi bản ghi có thêm `updatedAt` (lần sửa cuối), `deleted` (xoá mềm) và `dirty` (chưa đẩy lên máy chủ).
 
@@ -183,10 +198,12 @@ Ngày lưu dạng chuỗi `YYYY-MM-DD` theo giờ địa phương để không l
 - **Thực nhận** = tổng (doanh thu × tỉ lệ) × (ngày làm ÷ ngày của tháng) + các khoản cộng/trừ. Hoàn tiền là doanh thu âm.
 - **Xoá học viên** không xoá doanh thu, để hoa hồng các tháng cũ không đổi.
 - **Xếp ca** theo giờ bắt đầu gần nhất, lệch tối đa 60 phút.
+- **Tuần của giáo án** chạy từ thứ hai đến chủ nhật và thuộc về tháng chứa ngày **thứ tư** của tuần đó. Tuần 28/12–03/01 là tuần 5 tháng 12.
+- **Giáo án của ngày** = nội dung ghi cho thứ đó trong Cài đặt + tuần chứa ngày đó.
 
 ### 3.6. Cách đọc file Excel
 
-Nhận diện sheet theo tiêu đề cột, không theo tên sheet.
+**Sổ khách hàng**: nhận diện sheet theo tiêu đề cột, không theo tên sheet.
 
 | Trong file                                        | Ứng dụng hiểu là                                                  |
 | ------------------------------------------------- | ----------------------------------------------------------------- |
@@ -197,6 +214,19 @@ Nhận diện sheet theo tiêu đề cột, không theo tên sheet.
 | "T2 4 6 17h30", "Full tuần 17h30", "T2 7h CN 19h" | Lịch theo thứ và giờ; không hiểu được thì giữ làm ghi chú         |
 | Công thức `(31-16)/31` dưới dòng tổng             | Ngày công 15/31                                                   |
 | Số gõ tay dưới dòng tổng, chữ "Đã tt"             | Khoản cộng/trừ, đã nhận tiền                                      |
+
+**File giáo án**: tên sheet chỉ dùng để phân biệt tập cặp 2 với 3, bảng sức mạnh và bảng giãn.
+
+| Trong file                                                                                                             | Ứng dụng hiểu là                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Khối ba cột "Tuần-Tháng, Nội dung, Mô tả"                                                                              | Giáo án một tuần; "T4- tháng 12" là tuần 4 tháng 12. Khối bên trái mới hơn khối bên phải; năm suy ra từ ngày nhập |
+| Hai khối ghi cùng một tuần                                                                                             | Khối bên trái được tính là tuần kế tiếp nếu tuần đó còn trống, và báo ở **Chỗ cần xem lại**                       |
+| Ô "Nội dung" để trống                                                                                                  | Lấy theo dòng tương ứng của các tuần khác                                                                         |
+| Cột "Technical" / "Mô phỏng"                                                                                           | Technique / Combo                                                                                                 |
+| Cột "Bài tập, Phương pháp tập, Độ khó"                                                                                 | Tập cặp 2 hoặc 3                                                                                                  |
+| Sheet có tên "…sức mạnh…"                                                                                              | Bảng nhóm cơ × dụng cụ, mỗi ô một bài                                                                             |
+| Sheet có tên "Giãn…"                                                                                                   | Động tác giãn; chữ trong ngoặc là vùng được giãn                                                                  |
+| "Học viên", "HLV", "Ngày thường", "Kỹ thuật", "Chú ý khi cho học viên đấu tập", bảng "Tuần / Nội dung" của lớp trẻ con | Ghi chú                                                                                                           |
 
 Mã bản ghi được tính từ nội dung, nên nhập cùng một file trên hai máy không sinh bản trùng.
 
@@ -210,13 +240,13 @@ Mã bản ghi được tính từ nội dung, nên nhập cùng một file trên
 
 ### 3.8. Khi cần sửa
 
-| Muốn                         | Sửa ở                                                                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Thêm một trường cho học viên | `schema.ts` (đặt `.default()`), thêm bước `version().upgrade()` trong `db.ts` cho dữ liệu cũ → `MemberFormPage.tsx` → xuất/nhập Excel |
-| Thêm một bảng                | `schema.ts` → tăng `version()` trong `db.ts` → `backup.ts` → danh sách bảng trong `firestore.rules`                                   |
-| Đổi màu, cỡ chữ              | Đầu file `src/styles/app.css`                                                                                                         |
-| Đổi biểu tượng               | `public/favicon.svg` rồi `npm run icons`                                                                                              |
-| Đổi tên ứng dụng             | `manifest` trong `vite.config.ts` và `index.html`                                                                                     |
+| Muốn                         | Sửa ở                                                                                                                                                                                                                                    |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thêm một trường cho học viên | `schema.ts` (đặt `.default()`), thêm bước `version().upgrade()` trong `db.ts` cho dữ liệu cũ → `MemberFormPage.tsx` → xuất/nhập Excel                                                                                                    |
+| Thêm một bảng                | `schema.ts` → tăng `version()` trong `db.ts` và xoá `SYNC_CURSOR_KEY` để đọc lại máy chủ từ đầu → `backup.ts` (để `.optional()`) → danh sách bảng trong `firestore.rules`, rồi **đăng lại quy tắc** (mục 2.2, bước 4) trước khi xuất bản |
+| Đổi màu, cỡ chữ              | Đầu file `src/styles/app.css`                                                                                                                                                                                                            |
+| Đổi biểu tượng               | `public/favicon.svg` rồi `npm run icons`                                                                                                                                                                                                 |
+| Đổi tên ứng dụng             | `manifest` trong `vite.config.ts` và `index.html`                                                                                                                                                                                        |
 
 Đừng đưa dữ liệu khách thật vào repo. `.gitignore` đã chặn `.xlsx`, `.csv` và file sao lưu; kiểm thử chỉ dùng tên và số điện thoại giả.
 
@@ -244,6 +274,8 @@ npm run dev
 | `npm run test:e2e`  | Kiểm thử trên Chrome                                |
 | `npm run test:sync` | Kiểm thử đồng bộ với Firebase giả lập (cần Java 25) |
 | `npm run format`    | Tự định dạng mã                                     |
+
+Trên Windows, nếu thư mục dự án có đường dẫn quá dài (khoảng 170 ký tự trở lên), kiểm thử tải file có thể báo `download.path: canceled`. Khi đó chạy `npm run test:e2e -- --output C:/tam`.
 
 Biến môi trường khi build, đều tuỳ chọn: `BASE_PATH` là đường dẫn con (GitHub Pages dùng `/quan-ly-boxing/`), `VITE_FIREBASE_CONFIG` là mã kết nối gắn sẵn.
 

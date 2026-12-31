@@ -1,6 +1,9 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { AnyRecord, RecordTypes, TableName } from '../domain/schema';
 
+/** Mốc máy chủ đã đọc tới. */
+export const SYNC_CURSOR_KEY = 'sync.cursor';
+
 interface MetaEntry {
   key: string;
   value: unknown;
@@ -14,6 +17,8 @@ export class AppDatabase extends Dexie {
   declare payrolls: EntityTable<RecordTypes['payrolls'], 'id'>;
   declare attendance: EntityTable<RecordTypes['attendance'], 'id'>;
   declare settings: EntityTable<RecordTypes['settings'], 'id'>;
+  declare lessons: EntityTable<RecordTypes['lessons'], 'id'>;
+  declare exercises: EntityTable<RecordTypes['exercises'], 'id'>;
   declare meta: EntityTable<MetaEntry, 'key'>;
 
   constructor(name = 'so-boxing') {
@@ -27,6 +32,10 @@ export class AppDatabase extends Dexie {
       settings: 'id, dirty',
       meta: 'key',
     });
+    // Bản cũ bỏ qua bảng nó chưa biết nhưng vẫn dời mốc đồng bộ, nên phải đọc lại máy chủ từ đầu.
+    this.version(2)
+      .stores({ lessons: 'id, dirty', exercises: 'id, dirty' })
+      .upgrade((transaction) => transaction.table('meta').delete(SYNC_CURSOR_KEY));
   }
 
   records<K extends TableName>(name: K): Table<RecordTypes[K], string> {
